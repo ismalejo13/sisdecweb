@@ -302,6 +302,27 @@ function renderStep0(){
       }</optgroup>`
     : '';
 
+  let listaPropios = propios.length ? `
+    <div style="margin-top:14px">
+      <div class="label" style="margin-bottom:8px">Cargos creados por ${empresa.nombre}</div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        ${propios.map(c=>`
+          <div style="display:flex;align-items:center;justify-content:space-between;
+            padding:10px 14px;background:rgba(0,0,0,0.02);border:1px solid var(--border);
+            border-radius:10px;">
+            <div>
+              <span style="font-size:0.9rem;font-weight:500">${c.nombre}</span>
+              ${c.departamento?`<span style="font-size:0.78rem;color:var(--muted);margin-left:8px">${c.departamento}</span>`:''}
+            </div>
+            <button class="btn btn-sm" onclick="eliminarCargo('${c.id}','${c.nombre.replace(/'/g,"\\\'")}')"
+              style="background:#fde8e8;color:#8b2020;border-color:rgba(139,32,32,0.18);padding:5px 12px;font-size:0.78rem">
+              🗑 Eliminar
+            </button>
+          </div>
+        `).join('')}
+      </div>
+    </div>` : '';
+
   return `
     ${stepsHTML(0)}
     <div class="card">
@@ -344,6 +365,7 @@ function renderStep0(){
             placeholder="Supervisar el equipo de producción.&#10;Controlar la calidad de los productos.&#10;Coordinar con bodega los despachos.&#10;Reportar resultados a gerencia."></textarea>
         </div>
       </div>
+      ${listaPropios}
     </div>
     <button class="btn btn-primary" onclick="confirmCargo()">Continuar →</button>`;
 }
