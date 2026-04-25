@@ -433,18 +433,27 @@ async function confirmCargo(){
     st.customCargo = { cargo: nombre, calificador: calificador || 'Responsable directo', funciones };
 
   } else {
-    const cargoSel = cargosDisponibles.find(c => c.id === v);
+    // ── Cargo existente (global o propio) ─────────────────
+    const cargoSel = cargosDisponibles.find(c => String(c.id) === String(v));
     st.cargoId = v;
 
     if(cargoSel?.cargo_key && DATOS[cargoSel.cargo_key]){
+      // Cargo global con datos hardcoded
       st.cargoKey    = cargoSel.cargo_key;
       st.customCargo = null;
     } else {
-      const {data:funcsDB} = await db.from('funciones')
+      // Cargo sin cargo_key (custom): cargar funciones desde BD
+      const {data:funcsDB, error:fErr} = await db.from('funciones')
         .select('descripcion')
         .eq('cargo_id', v)
         .order('numero');
-      const funciones = funcsDB?.map(f=>f.descripcion) || [];
+
+      if(fErr || !funcsDB?.length){
+        alert('No se pudieron cargar las funciones de este cargo. Verifica que tenga funciones registradas.');
+        return;
+      }
+
+      const funciones = funcsDB.map(f => f.descripcion);
       st.cargoKey    = '__custom__';
       st.customCargo = {
         cargo: cargoSel?.nombre || 'Cargo',
