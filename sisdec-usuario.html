@@ -375,6 +375,26 @@ function toggleNuevoCargo(val){
   if(form) form.style.display = val === '__nuevo__' ? 'block' : 'none';
 }
 
+async function eliminarCargo(id, nombre){
+  if(!confirm(`¿Eliminar el cargo "${nombre}"?\n\nSe eliminarán también todas sus funciones.\nLas evaluaciones existentes NO se borran.`)) return;
+
+  try {
+    // Borrar funciones primero (por FK constraint)
+    await db.from('funciones').delete().eq('cargo_id', id);
+    // Borrar cargo
+    const {error} = await db.from('cargos').delete().eq('id', id).eq('empresa_id', empresa.id);
+    if(error) throw error;
+
+    // Actualizar lista local
+    cargosDisponibles = cargosDisponibles.filter(c => c.id !== id);
+
+    // Re-renderizar paso 0
+    render();
+  } catch(e){
+    alert('Error al eliminar: ' + e.message);
+  }
+}
+
 async function confirmCargo(){
   const sel = document.getElementById('sel-cargo');
   const v = sel.value;
