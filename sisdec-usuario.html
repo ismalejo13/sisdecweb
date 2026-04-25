@@ -199,7 +199,29 @@ const DATOS = {
   laminador:{cargo:'Laminador',calificador:'Supervisora de Producción',funciones:['Operar máquinas laminadoras de acuerdo con los procedimientos establecidos.','Encender, calibrar y ajustar parámetros básicos de las máquinas para laminado uniforme.','Preparar tableros y piezas previamente cortadas para el proceso de laminación.','Aplicar bordos o cubre cantos a las piezas asegurando correcta adherencia y terminación.','Laminar la cantidad de bordos diarias asignadas por su inmediato superior.','Cargar, descargar y movilizar material dentro del área de trabajo.','Acomodar, ordenar y clasificar piezas laminadas para su posterior proceso de despacho.','Verificar visualmente el acabado del laminado, detectando fallas o daños en el material.','Asegurar que las piezas laminadas cumplan con medidas, bordes y terminaciones requeridas.','Colaborar en la preparación, orden y movilización de pedidos.','Apoyar labores de limpieza y bodega cuando sea requerido.','Cumplir estrictamente las normas de seguridad industrial y uso de elementos de protección.','Operar maquinaria de forma segura, previniendo accidentes y daños a equipos o materiales.','Cumplir los procedimientos internos, políticas de la empresa y buenas prácticas operativas.','Realizar limpieza diaria del área de trabajo, máquinas y herramientas.','Ejecutar mantenimiento básico preventivo de la maquinaria.','Reportar oportunamente fallas, desperfectos o necesidades de mantenimiento mayor.','Clasificar y rotular el material terminado.','Cumplir las funciones de su cargo y procesos asignados.','Reportar resultados de indicadores de sus procesos a su jefe inmediato superior.','Otras que le asigne su Jefe inmediato superior.']}
 };
 
-const OPC={frecuencia:[{v:1,l:'Muy baja'},{v:2,l:'Baja'},{v:3,l:'Media'},{v:4,l:'Alta'},{v:5,l:'Muy alta'}],consecuencia:[{v:1,l:'Sin efecto'},{v:2,l:'Leve'},{v:3,l:'Moderada'},{v:4,l:'Grave'},{v:5,l:'Crítica'}],complejidad:[{v:1,l:'Simple'},{v:2,l:'Baja'},{v:3,l:'Media'},{v:4,l:'Alta'},{v:5,l:'Muy alta'}]};
+const OPC={
+  frecuencia:[
+    {v:1,l:'Otra (bi/trim/sem)'},
+    {v:2,l:'Mensual'},
+    {v:3,l:'Quincenal'},
+    {v:4,l:'Semanal'},
+    {v:5,l:'Diaria'}
+  ],
+  consecuencia:[
+    {v:1,l:'Sin trascendencia'},
+    {v:2,l:'Menores (mismo puesto)'},
+    {v:3,l:'Considerables (otros)'},
+    {v:4,l:'Graves (área/proceso)'},
+    {v:5,l:'Muy graves (toda org.)'}
+  ],
+  complejidad:[
+    {v:1,l:'Mínima'},
+    {v:2,l:'Baja'},
+    {v:3,l:'Moderada'},
+    {v:4,l:'Compleja'},
+    {v:5,l:'Muy compleja'}
+  ]
+};
 const ESCALA=[{v:2,l:'No cumple'},{v:4,l:'Regular'},{v:6,l:'Bien'},{v:8,l:'Excelente'},{v:10,l:'Supera'}];
 
 let empresa = null;
