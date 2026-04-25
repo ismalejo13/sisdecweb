@@ -434,7 +434,7 @@ async function renderTabEvaluaciones(filtroEmpresaId=null, filtroNombre=null){
       <button class="btn btn-yellow btn-sm" onclick="exportarEvaluaciones(${filtroEmpresaId?`'${filtroEmpresaId}'`:'null'})">⬇ Exportar Excel</button>
     </div>
   </div>`;
-  h += '<div class="card" style="padding:0;overflow:hidden"><table class="data-table"><thead><tr><th>Fecha</th><th>Empresa</th><th>Cargo</th><th>Empleado</th><th>Evaluador</th><th style="text-align:center">Promedio</th><th style="text-align:center">Nivel</th><th>Detalle</th></tr></thead><tbody>';
+  h += '<div class="card" style="padding:0;overflow:hidden"><table class="data-table"><thead><tr><th>Fecha</th><th>Empresa</th><th>Cargo</th><th>Empleado</th><th>Evaluador</th><th style="text-align:center">Promedio</th><th style="text-align:center">Nivel</th><th>Detalle</th><th>Acciones</th></tr></thead><tbody>';
   data.forEach(ev=>{
     const fecha = new Date(ev.created_at).toLocaleDateString('es-EC',{day:'2-digit',month:'short',year:'numeric'});
     const prom = parseFloat(ev.promedio)||0;
@@ -448,7 +448,12 @@ async function renderTabEvaluaciones(filtroEmpresaId=null, filtroNombre=null){
       <td style="font-size:0.84rem;color:var(--muted)">${ev.nombre_evaluador||'—'}</td>
       <td style="text-align:center"><span class="badge ${bc}">${prom.toFixed(1)}</span></td>
       <td style="text-align:center;font-size:0.78rem">${nivelShort}</td>
-      <td><button class="btn btn-outline btn-xs" onclick="verDetalleEval('${ev.id}')">Ver detalle</button></td>
+      <td>
+        <div style="display:flex;flex-direction:column;gap:5px">
+          <button class="btn btn-outline btn-xs" onclick="verDetalleEval('${ev.id}')">Ver detalle</button>
+          <button class="btn btn-danger btn-xs" onclick="eliminarEvaluacion('${ev.id}','${ev.nombre_empleado.replace(/'/g,"\\'")}')">🗑 Eliminar</button>
+        </div>
+      </td>
     </tr>`;
   });
   h += '</tbody></table></div>';
@@ -520,6 +525,20 @@ async function eliminarEmpresa(id, nombre){
     alert('Empresa eliminada.');
     loadAll();
   } catch(e){ alert('Error al eliminar: '+e.message); }
+}
+
+async function eliminarEvaluacion(id, nombre){
+  if(!confirm(`¿Eliminar la evaluación de "${nombre}"?\nEsta acción no se puede deshacer.`)) return;
+  try {
+    await db.from('evaluacion_detalle').delete().eq('evaluacion_id', id);
+    const {error} = await db.from('evaluaciones').delete().eq('id', id);
+    if(error) throw error;
+    // Refrescar la vista actual
+    const c = document.getElementById('tab-content');
+    const filtroActivo = c.querySelector('[data-filtro-empresa]');
+    renderTabEvaluaciones();
+    loadKPIs();
+  } catch(e){ alert('Error al eliminar: ' + e.message); }
 }
 
 async function exportarEmpresas(){
