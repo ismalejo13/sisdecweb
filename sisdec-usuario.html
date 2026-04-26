@@ -188,6 +188,7 @@ textarea{resize:vertical;line-height:1.6;}
 <script>
 const SUPA_URL = 'https://uofkafuhgrhfbgyufyky.supabase.co';
 const SUPA_KEY = 'sb_publishable_5MwYhKERfrqyQ3z0rmvsqA_0gq1rduD';
+const FORM_BASE_URL = window.location.origin + '/formulario.html';
 const { createClient } = supabase;
 const db = createClient(SUPA_URL, SUPA_KEY);
 
@@ -332,7 +333,24 @@ function renderStep0(){
       </div>
     </div>` : '';
 
+  const linkForm = `${FORM_BASE_URL}?empresa=${empresa.token_acceso}`;
+
   return `
+    <div class="card page" style="border-color:var(--y-border);background:var(--y-soft);padding:18px 22px;margin-bottom:4px">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:14px">
+        <div style="flex:1;min-width:200px">
+          <div style="font-size:0.72rem;font-weight:700;color:var(--dark2);text-transform:uppercase;letter-spacing:0.12em;margin-bottom:4px">📋 Link de registro de cargos</div>
+          <div style="font-size:0.85rem;color:var(--dark2);line-height:1.5">Comparte este link con los gerentes para que registren los cargos de la empresa antes de evaluar.</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;min-width:0;flex:1;max-width:480px">
+          <div style="font-family:monospace;font-size:0.78rem;background:#fff;border:1px solid var(--y-border);border-radius:9px;padding:8px 12px;color:var(--muted);word-break:break-all;line-height:1.5">${linkForm}</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-yellow btn-sm" onclick="copyFormLink('${linkForm}',this)">📋 Copiar link</button>
+            <a href="${linkForm}" target="_blank" class="btn btn-outline btn-sm" style="background:#fff">🔗 Abrir formulario</a>
+          </div>
+        </div>
+      </div>
+    </div>
     ${stepsHTML(0)}
     <div class="card">
       ${empBadge()}
@@ -783,12 +801,34 @@ function renderStep4(){
     <button class="btn btn-primary" onclick="generarPDF()">⬇ Descargar PDF</button>
     <button class="btn btn-outline" onclick="nuevaEval()">+ Nueva evaluación</button>
   </div>`;
+
+  const linkFormRes = `${FORM_BASE_URL}?empresa=${empresa.token_acceso}`;
+  h+=`<div class="card" style="margin-top:16px;border-color:var(--y-border);background:var(--y-soft);padding:18px 22px">
+    <div style="font-size:0.72rem;font-weight:700;color:var(--dark2);text-transform:uppercase;letter-spacing:0.12em;margin-bottom:6px">📋 Link de registro de cargos</div>
+    <div style="font-size:0.85rem;color:var(--dark2);margin-bottom:12px">¿Necesitas que los gerentes registren más cargos? Comparte este link.</div>
+    <div style="font-family:monospace;font-size:0.78rem;background:#fff;border:1px solid var(--y-border);border-radius:9px;padding:8px 12px;color:var(--muted);word-break:break-all;margin-bottom:10px">${linkFormRes}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btn-yellow btn-sm" onclick="copyFormLink('${linkFormRes}',this)">📋 Copiar link</button>
+      <a href="${linkFormRes}" target="_blank" class="btn btn-outline btn-sm" style="background:#fff">🔗 Abrir formulario</a>
+    </div>
+  </div>`;
+
   return h;
 }
 
 function nuevaEval(){
   st={califs:{},prios:[],evals:{},evaluador:'',indicadores:[],step:0};
   showStep(0);
+}
+
+function copyFormLink(link, btn){
+  navigator.clipboard.writeText(link).then(()=>{
+    const orig = btn.textContent;
+    btn.textContent = '✓ Copiado';
+    btn.style.background = 'var(--green)';
+    btn.style.color = '#fff';
+    setTimeout(()=>{ btn.textContent = orig; btn.style.background = ''; btn.style.color = ''; }, 2000);
+  });
 }
 
 // ── RENDER ────────────────────────────────────────────────
