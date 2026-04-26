@@ -331,59 +331,51 @@ function renderStep0(){
       </div>
     </div>` : '';
 
+  const _token = new URLSearchParams(window.location.search).get('empresa') || new URLSearchParams(window.location.search).get('e');
+  const formularioLink = window.location.origin + '/formulario.html?empresa=' + _token;
+
   return `
     ${stepsHTML(0)}
     <div class="card">
       ${empBadge()}
       <div class="card-title">¿Qué cargo vas a evaluar?</div>
-      <p style="font-size:0.88rem;color:var(--muted);margin-bottom:12px">Selecciona un cargo de la lista o crea uno nuevo exclusivo para tu empresa.</p>
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px;padding:10px 14px;
-        background:var(--y-soft);border:1px solid var(--y-border);border-radius:11px;">
-        <span style="font-size:0.85rem;color:var(--dark2)">📋 ¿Necesitas registrar o gestionar cargos con más detalle?</span>
-        <a href="${window.location.origin}/formulario.html?empresa=${new URLSearchParams(window.location.search).get('empresa') || new URLSearchParams(window.location.search).get('e')}"
-          target="_blank"
-          style="margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:7px 14px;
-          background:var(--dark);color:#fff;border-radius:9px;font-size:0.82rem;font-weight:600;
-          font-family:'DM Sans',sans-serif;text-decoration:none;white-space:nowrap;flex-shrink:0;
-          transition:background 0.2s;"
-          onmouseover="this.style.background='#2d3444'" onmouseout="this.style.background='var(--dark)'">
-          Ir al formulario de cargos →
-        </a>
-      </div>
-      <div class="grid2">
-        <div>
-          <div class="label">Cargo *</div>
-          <select id="sel-cargo" onchange="toggleNuevoCargo(this.value)">
-            <option value="">— Seleccionar cargo —</option>
-            <optgroup label="— Cargos estándar —">${optsGlobales}</optgroup>
-            ${optsPropios}
-            <option value="__nuevo__">✏️ Crear nuevo cargo para ${empresa.nombre}</option>
-          </select>
-        </div>
-        <div>
-          <div class="label">Departamento (opcional)</div>
-          <input type="text" id="inp-depto" placeholder="Ej: Ventas, Producción..."/>
+      <p style="font-size:0.88rem;color:var(--muted);margin-bottom:16px">Selecciona un cargo de la lista para continuar con la evaluación.</p>
+
+      <div style="margin-bottom:20px;padding:12px 16px;background:var(--y-soft);border:1px solid var(--y-border);border-radius:11px;">
+        <div style="font-size:0.78rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:6px;">📋 Formulario de registro de cargos</div>
+        <p style="font-size:0.83rem;color:var(--dark2);margin-bottom:10px">Comparte este link con quien necesite registrar o gestionar cargos para esta empresa:</p>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div style="flex:1;padding:9px 13px;background:#fff;border:1px solid var(--border);border-radius:9px;
+            font-size:0.78rem;font-family:monospace;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+            ${formularioLink}
+          </div>
+          <button id="btn-copy-form" onclick="
+            navigator.clipboard.writeText('${formularioLink}').then(()=>{
+              const b = document.getElementById('btn-copy-form');
+              b.textContent='✓ Copiado';
+              setTimeout(()=>{ b.textContent='📋 Copiar'; },2000);
+            });
+          " style="flex-shrink:0;padding:9px 16px;background:var(--dark);color:#fff;border:none;
+            border-radius:9px;font-size:0.82rem;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;
+            transition:background 0.2s;white-space:nowrap;"
+            onmouseover="this.style.background='#2d3444'" onmouseout="this.style.background='var(--dark)'">
+            📋 Copiar
+          </button>
         </div>
       </div>
 
-      <div id="nuevo-cargo-form" style="display:none;margin-top:16px">
-        <div class="nuevo-cargo-box">
-          <div class="alert" style="margin-bottom:14px">
-            📝 Este cargo quedará guardado en la base de datos y estará disponible para futuras evaluaciones de <strong>${empresa.nombre}</strong>.
-          </div>
-          <div class="grid2" style="margin-bottom:14px">
-            <div>
-              <div class="label">Nombre del cargo *</div>
-              <input type="text" id="nuevo-cargo-nombre" placeholder="Ej: Supervisor de Planta"/>
-            </div>
-            <div>
-              <div class="label">Evaluado por (calificador)</div>
-              <input type="text" id="nuevo-cargo-calificador" placeholder="Ej: Gerente de Producción"/>
-            </div>
-          </div>
-          <div class="label">Funciones del cargo * <span style="font-weight:400;text-transform:none;font-size:0.82rem;letter-spacing:0">(una por línea, mínimo 2)</span></div>
-          <textarea id="nuevo-cargo-funciones" rows="8"
-            placeholder="Supervisar el equipo de producción.&#10;Controlar la calidad de los productos.&#10;Coordinar con bodega los despachos.&#10;Reportar resultados a gerencia."></textarea>
+      <div class="grid2">
+        <div>
+          <div class="label">Cargo *</div>
+          <select id="sel-cargo">
+            <option value="">— Seleccionar cargo —</option>
+            <optgroup label="— Cargos estándar —">${optsGlobales}</optgroup>
+            ${optsPropios}
+          </select>
+        </div>
+        <div>
+          <div class="label">Departamento *</div>
+          <input type="text" id="inp-depto" placeholder="Ej: Ventas, Producción..."/>
         </div>
       </div>
       ${listaPropios}
@@ -415,42 +407,10 @@ async function confirmCargo(){
   if(!v){ alert('Selecciona un cargo.'); return; }
 
   st.depto = document.getElementById('inp-depto').value.trim();
+  if(!st.depto){ alert('El departamento es obligatorio.'); return; }
   st.califs = {}; st.prios = []; st.evals = {}; st.indicadores = [];
 
-  if(v === '__nuevo__'){
-    // ── Crear nuevo cargo para esta empresa ───────────────
-    const nombre     = document.getElementById('nuevo-cargo-nombre').value.trim();
-    const calificador= document.getElementById('nuevo-cargo-calificador').value.trim();
-    const rawText    = document.getElementById('nuevo-cargo-funciones').value.trim();
-    if(!nombre){ alert('Ingresa el nombre del nuevo cargo.'); return; }
-    if(!rawText){ alert('Agrega al menos una función.'); return; }
-    const funciones = rawText.split('\n').map(f=>f.trim()).filter(f=>f.length>0);
-    if(funciones.length < 2){ alert('Agrega al menos 2 funciones.'); return; }
-
-    // Guardar cargo en BD
-    const {data:cargoNuevo, error} = await db.from('cargos').insert({
-      empresa_id: empresa.id,
-      nombre,
-      departamento: st.depto || null,
-      es_global: false,
-      cargo_key: null,
-      calificador: calificador || null
-    }).select().single();
-
-    if(error){ alert('Error al crear el cargo: ' + error.message); return; }
-
-    // Guardar funciones en BD
-    const fRows = funciones.map((f,i) => ({cargo_id: cargoNuevo.id, numero: i+1, descripcion: f}));
-    await db.from('funciones').insert(fRows);
-
-    // Actualizar lista local
-    cargosDisponibles.push(cargoNuevo);
-
-    st.cargoKey    = '__custom__';
-    st.cargoId     = cargoNuevo.id;
-    st.customCargo = { cargo: nombre, calificador: calificador || 'Responsable directo', funciones };
-
-  } else {
+  {
     // ── Cargo existente (global o propio) ─────────────────
     const cargoSel = cargosDisponibles.find(c => c.id === v);
     st.cargoId = v;
