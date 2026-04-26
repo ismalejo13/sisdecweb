@@ -213,14 +213,6 @@ select:focus,input:focus{outline:none;border-color:var(--y);box-shadow:0 0 0 4px
       </div>
     </header>
 
-    <!-- KPIs -->
-    <div class="kpi-row" id="kpi-row">
-      <div class="kpi"><div class="kpi-icon">🏢</div><div><div class="kpi-val" id="k-empresas">—</div><div class="kpi-lbl">Empresas</div></div></div>
-      <div class="kpi"><div class="kpi-icon">📋</div><div><div class="kpi-val" id="k-evals">—</div><div class="kpi-lbl">Evaluaciones</div></div></div>
-      <div class="kpi"><div class="kpi-icon">👤</div><div><div class="kpi-val" id="k-empleados">—</div><div class="kpi-lbl">Empleados evaluados</div></div></div>
-      <div class="kpi"><div class="kpi-icon">⭐</div><div><div class="kpi-val" id="k-prom">—</div><div class="kpi-lbl">Promedio global</div></div></div>
-    </div>
-
     <!-- TABS -->
     <div class="tabs">
       <button class="tab active" onclick="showTab('empresas')">🏢 Empresas</button>
@@ -279,26 +271,10 @@ function logout(){
 }
 
 async function loadAll(){
-  await Promise.all([loadKPIs(), showTab('empresas')]);
+  await showTab('empresas');
 }
 
-async function loadKPIs(){
-  try {
-    const [{count:empCount},{count:evalCount},{data:evalData}] = await Promise.all([
-      db.from('empresas').select('*',{count:'exact',head:true}),
-      db.from('evaluaciones').select('*',{count:'exact',head:true}),
-      db.from('evaluaciones').select('promedio,nombre_empleado')
-    ]);
-    document.getElementById('k-empresas').textContent = empCount ?? '—';
-    document.getElementById('k-evals').textContent = evalCount ?? '—';
-    if(evalData){
-      const names = [...new Set(evalData.map(x=>x.nombre_empleado))];
-      document.getElementById('k-empleados').textContent = names.length;
-      const proms = evalData.map(x=>parseFloat(x.promedio)).filter(x=>!isNaN(x));
-      document.getElementById('k-prom').textContent = proms.length ? (proms.reduce((a,b)=>a+b,0)/proms.length).toFixed(1) : '—';
-    }
-  } catch(e){ console.warn(e); }
-}
+
 
 function showTab(tab){
   document.querySelectorAll('.tab').forEach((b,i)=>{
@@ -312,13 +288,24 @@ function showTab(tab){
 }
 
 async function renderTabEmpresas(){
-  const {data, error} = await db.from('empresas').select('*').order('created_at',{ascending:false});
+  const [{data, error}, {data: evData}] = await Promise.all([
+    db.from('empresas').select('*').order('created_at',{ascending:false}),
+    db.from('evaluaciones').select('empresa_id, promedio, nombre_empleado')
+  ]);
   const c = document.getElementById('tab-content');
   if(error){ c.innerHTML = `<div class="alert alert-error">Error: ${error.message}</div>`; return; }
   if(!data?.length){
     c.innerHTML = `<div class="empty-state"><div class="ei">🏢</div><p>No hay empresas registradas aún.</p><button class="btn btn-primary" onclick="showTab('nueva-empresa')">+ Crear primera empresa</button></div>`;
     return;
   }
+
+  // Agrupar evaluaciones por empresa
+  const evalsByEmp = {};
+  (evData||[]).forEach(ev => {
+    if(!evalsByEmp[ev.empresa_id]) evalsByEmp[ev.empresa_id] = [];
+    evalsByEmp[ev.empresa_id].push(parseFloat(ev.promedio));
+  });
+
   let h = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
     <div style="font-size:0.92rem;color:var(--muted)">${data.length} empresa(s) registrada(s)</div>
     <div style="display:flex;gap:8px">
@@ -326,16 +313,28 @@ async function renderTabEmpresas(){
       <button class="btn btn-primary btn-sm" onclick="showTab('nueva-empresa')">+ Nueva empresa</button>
     </div>
   </div>`;
-  h += '<div class="card" style="padding:0;overflow:hidden"><table class="data-table"><thead><tr><th>Empresa</th><th>RUC</th><th>Ciudad</th><th>Responsable</th><th>📊 Link evaluación</th><th>Acciones</th></tr></thead><tbody>';
-  data.forEach(emp=>{
+  h += '<div class="card" style="padding:0;overflow:hidden"><table class="data-table"><thead><tr><th>Empresa</th><th>RUC</th><th>Ciudad</th><th>Responsable</th><th style="text-align:center">Evals</th><th style="text-align:center">Promedio</th><th>📊 Link evaluación</th><th>Acciones</th></tr></thead><tbody>';
+  
+  data.forEach(emp => {
     const linkEval = `${EVAL_BASE_URL}?empresa=${emp.token_acceso}`;
+    const proms = evalsByEmp[emp.id] || [];
+    const evalCount = proms.length;
+    const prom = evalCount ? (proms.reduce((a,b)=>a+b,0)/proms.length) : null;
+    const bc = prom===null ? '' : prom>=8 ? 'badge-green' : prom>=6 ? 'badge-amber' : 'badge-red';
+    
     h += `<tr>
       <td><div style="font-weight:600">${emp.nombre}</div><div style="font-size:0.78rem;color:var(--muted)">${emp.sector||''}</div></td>
       <td>${emp.ruc||'—'}</td>
       <td>${emp.ciudad||'—'}</td>
       <td><div>${emp.responsable}</div><div style="font-size:0.78rem;color:var(--muted)">${emp.cargo_responsable||''}</div></td>
+      <td style="text-align:center">
+        <span class="badge badge-blue" style="cursor:pointer" onclick="verEvaluaciones('${emp.id}','${emp.nombre}')">${evalCount}</span>
+      </td>
+      <td style="text-align:center">
+        ${prom!==null ? `<span class="badge ${bc}">${prom.toFixed(1)}</span>` : '<span style="color:var(--muted);font-size:0.8rem">—</span>'}
+      </td>
       <td>
-        <div class="link-box"><span>${linkEval.length>45?linkEval.slice(0,45)+'…':linkEval}</span></div>
+        <div class="link-box"><span>${linkEval.length>40?linkEval.slice(0,40)+'…':linkEval}</span></div>
         <div style="display:flex;gap:6px;margin-top:6px">
           <button class="btn btn-primary btn-xs" onclick="copyLink('${linkEval}',this)">📋 Copiar</button>
           <a href="${linkEval}" target="_blank" class="btn btn-outline btn-xs">🔗 Abrir</a>
@@ -414,7 +413,7 @@ async function crearEmpresa(){
         </div>
         <div class="alert" style="margin-top:12px;font-size:0.84rem">ℹ️ El evaluador puede compartir el link de registro de cargos directamente desde la pantalla de evaluación.</div>
       </div>`;
-    loadKPIs();
+    loadAll();
   } catch(e){
     document.getElementById('ne-msg').innerHTML = `<div class="alert alert-error">Error: ${e.message}</div>`;
   } finally {
@@ -542,7 +541,6 @@ async function eliminarEvaluacion(id, nombre){
     const c = document.getElementById('tab-content');
     const filtroActivo = c.querySelector('[data-filtro-empresa]');
     renderTabEvaluaciones();
-    loadKPIs();
   } catch(e){ alert('Error al eliminar: ' + e.message); }
 }
 
