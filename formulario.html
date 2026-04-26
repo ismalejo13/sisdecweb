@@ -177,8 +177,15 @@ let numFilas = NUM_FUNCIONES;
 function buildFuncRow(i) {
   return `<tr class="func-row" id="frow-${i}">
     <td class="func-num">${i}</td>
-    <td><input type="text" id="func-${i}" placeholder="" autocomplete="off"
-      onkeydown="handleFuncKey(event, ${i})"/></td>
+    <td style="display:flex;align-items:center;gap:4px;">
+      <input type="text" id="func-${i}" placeholder="" autocomplete="off"
+        onkeydown="handleFuncKey(event, ${i})" style="flex:1;border:none;background:transparent;padding:8px 12px;font-family:'DM Sans',sans-serif;font-size:0.9rem;color:var(--dark);outline:none;transition:background 0.15s;"
+        onfocus="this.style.background='#fffbeb'" onblur="this.style.background='transparent'"/>
+      <button onclick="eliminarFila(${i})" class="no-print" title="Eliminar fila"
+        style="flex-shrink:0;background:none;border:none;cursor:pointer;color:#ccc;font-size:1rem;padding:4px 8px;border-radius:6px;transition:all 0.15s;"
+        onmouseover="this.style.color='var(--red)';this.style.background='var(--red-soft)'"
+        onmouseout="this.style.color='#ccc';this.style.background='none'">✕</button>
+    </td>
   </tr>`;
 }
 
@@ -195,14 +202,33 @@ function agregarFila() {
   document.getElementById('func-' + numFilas).focus();
 }
 
+function eliminarFila(i) {
+  const tbody = document.getElementById('tbody-funcs');
+  const rows = tbody.querySelectorAll('tr.func-row');
+  if (rows.length <= 1) return; // no borrar si es la única
+  const row = document.getElementById('frow-' + i);
+  if (row) row.remove();
+  // Renumerar filas restantes
+  const remaining = tbody.querySelectorAll('tr.func-row');
+  numFilas = remaining.length;
+  remaining.forEach((tr, idx) => {
+    const n = idx + 1;
+    tr.id = 'frow-' + n;
+    tr.querySelector('.func-num').textContent = n;
+    const inp = tr.querySelector('input');
+    inp.id = 'func-' + n;
+    inp.setAttribute('onkeydown', `handleFuncKey(event, ${n})`);
+    const btn = tr.querySelector('button');
+    btn.setAttribute('onclick', `eliminarFila(${n})`);
+  });
+}
+
 function handleFuncKey(e, i) {
   if (e.key === 'Enter') {
     e.preventDefault();
-    // Si estamos en la última fila, agregar una nueva
     if (i === numFilas) {
       agregarFila();
     } else {
-      // Mover al siguiente input
       const next = document.getElementById('func-' + (i + 1));
       if (next) next.focus();
     }
