@@ -336,7 +336,20 @@ function renderStep0(){
     <div class="card">
       ${empBadge()}
       <div class="card-title">¿Qué cargo vas a evaluar?</div>
-      <p style="font-size:0.88rem;color:var(--muted);margin-bottom:20px">Selecciona un cargo de la lista o crea uno nuevo exclusivo para tu empresa.</p>
+      <p style="font-size:0.88rem;color:var(--muted);margin-bottom:12px">Selecciona un cargo de la lista o crea uno nuevo exclusivo para tu empresa.</p>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px;padding:10px 14px;
+        background:var(--y-soft);border:1px solid var(--y-border);border-radius:11px;">
+        <span style="font-size:0.85rem;color:var(--dark2)">📋 ¿Necesitas registrar o gestionar cargos con más detalle?</span>
+        <a href="${window.location.origin}/formulario.html?empresa=${new URLSearchParams(window.location.search).get('empresa') || new URLSearchParams(window.location.search).get('e')}"
+          target="_blank"
+          style="margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:7px 14px;
+          background:var(--dark);color:#fff;border-radius:9px;font-size:0.82rem;font-weight:600;
+          font-family:'DM Sans',sans-serif;text-decoration:none;white-space:nowrap;flex-shrink:0;
+          transition:background 0.2s;"
+          onmouseover="this.style.background='#2d3444'" onmouseout="this.style.background='var(--dark)'">
+          Ir al formulario de cargos →
+        </a>
+      </div>
       <div class="grid2">
         <div>
           <div class="label">Cargo *</div>
