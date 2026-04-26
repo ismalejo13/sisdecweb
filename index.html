@@ -120,8 +120,8 @@ select:focus,input:focus{outline:none;border-color:var(--y);box-shadow:0 0 0 4px
 
 /* LINK COPY */
 .link-box{display:flex;align-items:center;gap:8px;padding:10px 14px;background:rgba(0,0,0,0.03);
-  border:1px solid var(--border);border-radius:10px;font-size:0.82rem;font-family:monospace;
-  color:var(--muted);word-break:break-all;}
+  border:1px solid var(--border);border-radius:10px;font-size:0.78rem;font-family:monospace;
+  color:var(--muted);word-break:break-all;min-width:0;}
 .link-box span{flex:1}
 
 /* SPINNER */
@@ -242,8 +242,8 @@ select:focus,input:focus{outline:none;border-color:var(--y);box-shadow:0 0 0 4px
 const SUPA_URL  = 'https://uofkafuhgrhfbgyufyky.supabase.co';
 const SUPA_KEY  = 'sb_publishable_5MwYhKERfrqyQ3z0rmvsqA_0gq1rduD';
 const ADMIN_PASS = 'sisdec2025admin';
-const EVAL_BASE_URL = '/sisdec-usuario.html';
-const FORM_BASE_URL = '/formulario.html';
+const EVAL_BASE_URL = window.location.origin + '/sisdec-usuario.html';
+const FORM_BASE_URL = window.location.origin + '/formulario.html';
 const { createClient } = supabase;
 const db = createClient(SUPA_URL, SUPA_KEY);
 
@@ -381,7 +381,7 @@ async function renderTabEmpresas(){
       <td style="text-align:center">${rankingHtml}</td>
       <td>
         <div class="link-box">
-          <span>${linkEval.length>42?linkEval.slice(0,42)+'…':linkEval}</span>
+          <span>${linkEval}</span>
         </div>
         <div style="display:flex;gap:6px;margin-top:6px">
           <button class="btn btn-primary btn-xs" onclick="copyLink('${linkEval}',this)">📋 Copiar</button>
