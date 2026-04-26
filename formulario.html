@@ -370,7 +370,7 @@ async function guardarCargo() {
   msgEl.innerHTML = '<span style="font-size:0.85rem;color:var(--muted)"><span class="spinner"></span> Guardando...</span>';
 
   try {
-    // Insertar cargo
+    // 1. Insertar cargo
     const { data: cargoNuevo, error: errCargo } = await db.from('cargos').insert({
       empresa_id: empresa.id,
       nombre: cargo,
@@ -381,7 +381,7 @@ async function guardarCargo() {
     }).select().single();
     if(errCargo) throw errCargo;
 
-    // Insertar funciones
+    // 2. Insertar funciones
     const fRows = funciones.map((f, i) => ({
       cargo_id: cargoNuevo.id,
       numero: i + 1,
@@ -390,7 +390,24 @@ async function guardarCargo() {
     const { error: errFuncs } = await db.from('funciones').insert(fRows);
     if(errFuncs) throw errFuncs;
 
-    msgEl.innerHTML = '<span style="color:var(--green);font-size:0.85rem">✓ Cargo <strong>"'+cargo+'"</strong> guardado con '+funciones.length+' función(es).</span>';
+    // 3. Guardar análisis ocupacional completo
+    const { error: errAO } = await db.from('analisis_ocupacional').insert({
+      empresa_id:      empresa.id,
+      cargo_id:        cargoNuevo.id,
+      nombre_empleado: document.getElementById('d-nombre')?.value.trim() || null,
+      fecha_contrato:  document.getElementById('d-fecha-contrato')?.value.trim() || null,
+      horario:         document.getElementById('d-horario')?.value.trim() || null,
+      nivel_educacion: document.getElementById('d-educacion')?.value || null,
+      jefe_inmediato:  document.getElementById('d-jefe')?.value.trim() || null,
+      cargo_jefe:      document.getElementById('d-cargo-jefe')?.value.trim() || null,
+      personas_cargo:  document.getElementById('d-personas-cargo')?.value.trim() || null,
+      lugar_trabajo:   document.getElementById('d-lugar')?.value.trim() || null,
+      herramientas:    document.getElementById('d-herramientas')?.value.trim() || null,
+      observaciones:   document.getElementById('d-observaciones')?.value.trim() || null
+    });
+    if(errAO) throw errAO;
+
+    msgEl.innerHTML = '<span style="color:var(--green);font-size:0.85rem">✓ Cargo <strong>"'+cargo+'"</strong> guardado con '+funciones.length+' función(es) y análisis ocupacional registrado.</span>';
 
   } catch(e){
     msgEl.innerHTML = '<span style="color:var(--red);font-size:0.85rem">⚠ Error: '+e.message+'</span>';
