@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SISDEC · Registro de Cargos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=DM+Serif+Display&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+  --y:#f2c94c;--y-soft:rgba(242,201,76,0.13);--y-border:rgba(242,201,76,0.32);
+  --dark:#1a1f2a;--dark2:#2d3444;--muted:#6b7585;
+  --border:rgba(0,0,0,0.08);--surface:#ffffff;--bg:#f5f3ee;
+  --radius:20px;--radius-sm:14px;
+  --shadow:0 4px 24px rgba(26,31,42,0.07);--shadow-lg:0 12px 40px rgba(26,31,42,0.11);
+  --green:#16a34a;--green-soft:#e8f5ee;--red:#dc2626;--red-soft:#fde8e8;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--dark);min-height:100vh;line-height:1.6;}
+body::before{content:'';position:fixed;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse 600px 400px at 10% 0%,rgba(242,201,76,0.14) 0%,transparent 70%),
+             radial-gradient(ellipse 400px 300px at 90% 100%,rgba(242,201,76,0.08) 0%,transparent 70%);}
+
+.wrap{width:min(900px,calc(100% - 32px));margin:0 auto;padding:28px 0 60px;position:relative;z-index:1}
+
+/* HEADER */
+.header{display:flex;align-items:center;gap:18px;padding:20px 26px;background:var(--surface);
+  border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-lg);margin-bottom:24px;}
+.logo-wrap{width:52px;height:52px;border-radius:14px;background:#fff;border:1px solid var(--border);
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;}
+.logo-wrap img{width:48px;height:48px;object-fit:contain;}
+.header-text h1{font-family:'DM Serif Display',serif;font-size:1.4rem;font-weight:400;color:var(--dark)}
+.header-text p{font-size:0.84rem;color:var(--muted);margin-top:1px}
+.header-right{margin-left:auto;display:flex;align-items:center;gap:10px;}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;
+  background:var(--y-soft);border:1px solid var(--y-border);border-radius:999px;
+  font-size:0.8rem;font-weight:600;color:var(--dark2);}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--y);animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+
+/* CENTER / ERROR */
+.center-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-height:60vh;text-align:center;gap:16px;}
+.big-icon{font-size:3rem;margin-bottom:8px;}
+
+/* CARDS */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);
+  padding:22px;margin-bottom:16px;box-shadow:var(--shadow);}
+.card-title{font-size:1rem;font-weight:600;color:var(--dark);margin-bottom:6px}
+.card-sub{font-size:0.84rem;color:var(--muted);margin-bottom:18px}
+.label{font-size:0.72rem;font-weight:600;color:var(--muted);text-transform:uppercase;
+  letter-spacing:0.12em;margin-bottom:7px;display:block}
+
+/* EMP BADGE */
+.emp-badge{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;
+  background:var(--y-soft);border:1px solid var(--y-border);border-radius:999px;
+  font-size:0.86rem;font-weight:600;color:var(--dark2);margin-bottom:16px;}
+
+/* FORM */
+select,input[type=text],input[type=email],textarea{
+  width:100%;padding:11px 14px;border:1px solid rgba(0,0,0,0.11);border-radius:11px;
+  background:#fff;color:var(--dark);font-size:0.92rem;font-family:'DM Sans',sans-serif;
+  transition:all 0.2s;}
+select:focus,input:focus,textarea:focus{outline:none;border-color:var(--y);box-shadow:0 0 0 4px rgba(242,201,76,0.15);}
+textarea{resize:vertical;line-height:1.6;}
+
+/* GRID */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:12px;
+  border:1px solid transparent;font-size:0.9rem;font-weight:600;font-family:'DM Sans',sans-serif;
+  cursor:pointer;transition:all 0.2s;text-decoration:none;}
+.btn-primary{background:var(--dark);color:#fff}
+.btn-primary:hover{background:var(--dark2);transform:translateY(-1px);box-shadow:0 8px 20px rgba(26,31,42,0.2)}
+.btn-yellow{background:var(--y);color:var(--dark);border-color:var(--y)}
+.btn-yellow:hover{opacity:0.9;transform:translateY(-1px)}
+.btn-outline{background:#fff;color:var(--dark);border-color:rgba(0,0,0,0.12)}
+.btn-outline:hover{background:rgba(0,0,0,0.03)}
+.btn-danger{background:var(--red-soft);color:var(--red);border-color:rgba(220,38,38,0.15)}
+.btn-danger:hover{background:#fca5a5;}
+.btn-sm{padding:8px 14px;font-size:0.82rem;border-radius:9px;}
+.btn-xs{padding:5px 11px;font-size:0.78rem;border-radius:7px;}
+.btn:disabled{opacity:0.6;cursor:not-allowed;transform:none!important}
+
+/* ALERTS */
+.alert{display:flex;align-items:flex-start;gap:10px;padding:12px 16px;border-radius:11px;
+  font-size:0.88rem;margin-bottom:16px;background:var(--y-soft);border:1px solid var(--y-border);color:var(--dark2);}
+.alert-success{background:var(--green-soft);border-color:rgba(22,163,74,0.2);color:#1a4a2e}
+.alert-error{background:var(--red-soft);border-color:rgba(220,38,38,0.2);color:var(--red)}
+
+/* CARGO LIST */
+.cargo-item{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;
+  padding:14px 16px;background:rgba(0,0,0,0.02);border:1px solid var(--border);
+  border-radius:12px;margin-bottom:10px;}
+.cargo-info{flex:1;min-width:0;}
+.cargo-nombre{font-size:0.96rem;font-weight:600;color:var(--dark);margin-bottom:4px;}
+.cargo-meta{font-size:0.8rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:10px;}
+.cargo-meta span::before{content:"·";margin-right:6px;}
+.cargo-meta span:first-child::before{content:"";margin-right:0;}
+.cargo-funcs{margin-top:8px;font-size:0.8rem;color:var(--muted);}
+.func-chip{display:inline-block;background:rgba(0,0,0,0.04);border-radius:5px;
+  padding:2px 8px;margin:2px 3px 2px 0;font-size:0.76rem;}
+
+/* SPINNER */
+.spinner{display:inline-block;width:16px;height:16px;border:2px solid rgba(0,0,0,0.1);
+  border-top-color:var(--dark);border-radius:50%;animation:spin 0.7s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* PAGE ANIM */
+.page{animation:fadeIn 0.25s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* DIVIDER */
+.divider{border:none;border-top:1px solid var(--border);margin:22px 0;}
+
+@media(max-width:700px){
+  .grid2{grid-template-columns:1fr}
+  .header-right{display:none}
+  .cargo-item{flex-direction:column;}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="header">
+    <div class="logo-wrap">
+      <img data:image/png;base64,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 alt="Logo SISDEC"/>
+    </div>
+    <div class="header-text">
+      <h1>SISDEC</h1>
+      <p id="header-empresa-name">Cargando empresa...</p>
+    </div>
+    <div class="header-right">
+      <div class="pill"><span class="dot"></span>Registro de cargos</div>
+    </div>
+  </header>
+
+  <div id="app-root">
+    <div class="center-screen">
+      <span class="spinner" style="width:32px;height:32px;border-width:3px;border-top-color:var(--dark)"></span>
+      <p style="color:var(--muted)">Verificando enlace...</p>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const SUPA_URL = 'https://uofkafuhgrhfbgyufyky.supabase.co';
+const SUPA_KEY = 'sb_publishable_5MwYhKERfrqyQ3z0rmvsqA_0gq1rduD';
+const { createClient } = supabase;
+const db = createClient(SUPA_URL, SUPA_KEY);
+
+let empresa = null;
+let cargosEmpresa = [];
+
+function showError(titulo, msg) {
+  document.getElementById('app-root').innerHTML = `
+    <div class="center-screen">
+      <div class="big-icon">⚠️</div>
+      <h2 style="font-family:'DM Serif Display',serif;font-size:1.6rem;color:var(--dark)">${titulo}</h2>
+      <p style="color:var(--muted);max-width:420px;font-size:0.9rem">${msg}</p>
+    </div>`;
+}
+
+// ── INIT ──────────────────────────────────────────────────
+async function init() {
+  const params = new URLSearchParams(window.location.search);
+  const token = params.get('empresa') || params.get('e');
+  if (!token) {
+    showError('Enlace inválido', 'Este enlace no tiene un identificador de empresa. Contacta al administrador.');
+    return;
+  }
+  try {
+    const { data, error } = await db.from('empresas').select('*').eq('token_acceso', token).single();
+    if (error || !data) {
+      showError('Empresa no encontrada', 'El enlace no corresponde a ninguna empresa registrada. Verifica el enlace o contacta al administrador.');
+      return;
+    }
+    empresa = data;
+    document.getElementById('header-empresa-name').textContent = data.nombre;
+    await cargarCargos();
+    renderPage();
+  } catch (e) {
+    showError('Error de conexión', 'No se pudo conectar con el servidor. Intenta de nuevo en unos momentos.');
+  }
+}
+
+// ── CARGAR CARGOS DE ESTA EMPRESA ─────────────────────────
+async function cargarCargos() {
+  const { data, error } = await db.from('cargos')
+    .select('*, funciones(id, numero, descripcion)')
+    .eq('empresa_id', empresa.id)
+    .eq('es_global', false)
+    .order('created_at', { ascending: false });
+  if (!error && data) {
+    // ordenar funciones dentro de cada cargo
+    cargosEmpresa = data.map(c => ({
+      ...c,
+      funciones: (c.funciones || []).sort((a, b) => a.numero - b.numero)
+    }));
+  }
+}
+
+// ── RENDER PRINCIPAL ───────────────────────────────────────
+function renderPage() {
+  const root = document.getElementById('app-root');
+
+  // Lista de cargos existentes
+  let listHTML = '';
+  if (cargosEmpresa.length === 0) {
+    listHTML = `<div style="text-align:center;padding:24px 0;color:var(--muted);font-size:0.9rem">
+      <div style="font-size:2rem;margin-bottom:8px">📋</div>
+      Aún no hay cargos registrados para esta empresa. Registra el primero abajo.
+    </div>`;
+  } else {
+    listHTML = cargosEmpresa.map(c => {
+      const funcs = c.funciones || [];
+      const funcPreview = funcs.slice(0, 3).map(f =>
+        `<span class="func-chip">${f.descripcion.length > 50 ? f.descripcion.slice(0, 50) + '…' : f.descripcion}</span>`
+      ).join('');
+      const extra = funcs.length > 3 ? `<span class="func-chip" style="background:var(--y-soft);color:var(--dark)">+${funcs.length - 3} más</span>` : '';
+      return `
+        <div class="cargo-item">
+          <div class="cargo-info">
+            <div class="cargo-nombre">${c.nombre}</div>
+            <div class="cargo-meta">
+              ${c.departamento ? `<span>${c.departamento}</span>` : ''}
+              ${c.calificador ? `<span>Evaluado por: ${c.calificador}</span>` : ''}
+              <span>${funcs.length} función(es)</span>
+            </div>
+            ${funcs.length ? `<div class="cargo-funcs">${funcPreview}${extra}</div>` : ''}
+          </div>
+          <button class="btn btn-danger btn-xs" onclick="eliminarCargo('${c.id}','${c.nombre.replace(/'/g, "\\'")}')" style="flex-shrink:0;white-space:nowrap">
+            🗑 Eliminar
+          </button>
+        </div>`;
+    }).join('');
+  }
+
+  root.innerHTML = `
+    <div class="page">
+      <div class="emp-badge">🏢 ${empresa.nombre}</div>
+
+      <!-- Cargos registrados -->
+      <div class="card">
+        <div class="card-title">Cargos registrados</div>
+        <div class="card-sub">Estos son los cargos que ya han sido cargados para ${empresa.nombre}. Los evaluadores podrán usarlos al momento de calificar a los empleados.</div>
+        <div id="lista-cargos">${listHTML}</div>
+      </div>
+
+      <hr class="divider"/>
+
+      <!-- Formulario de nuevo cargo -->
+      <div class="card">
+        <div class="card-title">Registrar nuevo cargo</div>
+        <div class="card-sub">Completa el formulario con la información del cargo. Las funciones se ingresarán una por línea.</div>
+
+        <div id="form-msg"></div>
+
+        <div class="grid2" style="margin-bottom:14px">
+          <div>
+            <label class="label">Nombre del cargo *</label>
+            <input type="text" id="f-nombre" placeholder="Ej: Supervisor de Producción"/>
+          </div>
+          <div>
+            <label class="label">Departamento (opcional)</label>
+            <input type="text" id="f-depto" placeholder="Ej: Producción, Ventas..."/>
+          </div>
+        </div>
+
+        <div style="margin-bottom:14px">
+          <label class="label">Evaluado por / Calificador (opcional)</label>
+          <input type="text" id="f-calificador" placeholder="Ej: Gerente de Producción"/>
+        </div>
+
+        <div style="margin-bottom:18px">
+          <label class="label">Funciones del cargo * <span style="font-weight:400;text-transform:none;font-size:0.82rem;letter-spacing:0">(una por línea — mínimo 2)</span></label>
+          <textarea id="f-funciones" rows="9"
+            placeholder="Supervisar el equipo de producción.&#10;Controlar la calidad de los productos.&#10;Coordinar con bodega los despachos.&#10;Reportar resultados a gerencia.&#10;Cumplir las funciones de su cargo y procesos asignados."></textarea>
+        </div>
+
+        <button class="btn btn-primary" id="btn-guardar" onclick="guardarCargo()">
+          Registrar cargo →
+        </button>
+      </div>
+
+      <div class="alert" style="margin-top:4px;font-size:0.84rem">
+        ℹ️ Una vez registrados los cargos, el evaluador podrá acceder con el <strong>link de evaluación</strong> para calificar a los empleados de cada cargo.
+      </div>
+    </div>`;
+}
+
+// ── GUARDAR CARGO ──────────────────────────────────────────
+async function guardarCargo() {
+  const nombre     = document.getElementById('f-nombre').value.trim();
+  const depto      = document.getElementById('f-depto').value.trim();
+  const calificador= document.getElementById('f-calificador').value.trim();
+  const rawText    = document.getElementById('f-funciones').value.trim();
+
+  const msgEl = document.getElementById('form-msg');
+  msgEl.innerHTML = '';
+
+  if (!nombre) {
+    msgEl.innerHTML = '<div class="alert alert-error">⚠ El nombre del cargo es obligatorio.</div>';
+    document.getElementById('f-nombre').focus();
+    return;
+  }
+  const funciones = rawText.split('\n').map(f => f.trim()).filter(f => f.length > 0);
+  if (funciones.length < 2) {
+    msgEl.innerHTML = '<div class="alert alert-error">⚠ Agrega al menos 2 funciones (una por línea).</div>';
+    document.getElementById('f-funciones').focus();
+    return;
+  }
+
+  const btn = document.getElementById('btn-guardar');
+  btn.innerHTML = '<span class="spinner"></span> Guardando...';
+  btn.disabled = true;
+
+  try {
+    // Guardar cargo
+    const { data: cargoNuevo, error: errCargo } = await db.from('cargos').insert({
+      empresa_id: empresa.id,
+      nombre,
+      departamento: depto || null,
+      calificador: calificador || null,
+      es_global: false,
+      cargo_key: null
+    }).select().single();
+
+    if (errCargo) throw errCargo;
+
+    // Guardar funciones
+    const fRows = funciones.map((f, i) => ({
+      cargo_id: cargoNuevo.id,
+      numero: i + 1,
+      descripcion: f
+    }));
+    const { error: errFuncs } = await db.from('funciones').insert(fRows);
+    if (errFuncs) throw errFuncs;
+
+    // Actualizar lista local
+    cargosEmpresa.unshift({ ...cargoNuevo, funciones: fRows.map((f, i) => ({ id: null, numero: i + 1, descripcion: f.descripcion })) });
+
+    // Mostrar éxito y limpiar form
+    msgEl.innerHTML = `<div class="alert alert-success">✓ Cargo <strong>"${nombre}"</strong> registrado con ${funciones.length} función(es). Puedes registrar otro cargo abajo.</div>`;
+    document.getElementById('f-nombre').value = '';
+    document.getElementById('f-depto').value = '';
+    document.getElementById('f-calificador').value = '';
+    document.getElementById('f-funciones').value = '';
+
+    // Refrescar lista de cargos en el DOM
+    await cargarCargos();
+    renderListaCargos();
+
+  } catch (e) {
+    msgEl.innerHTML = `<div class="alert alert-error">⚠ Error al guardar: ${e.message}</div>`;
+  } finally {
+    btn.innerHTML = 'Registrar cargo →';
+    btn.disabled = false;
+  }
+}
+
+// ── REFRESCAR SOLO LA LISTA (sin perder el form) ───────────
+function renderListaCargos() {
+  const listEl = document.getElementById('lista-cargos');
+  if (!listEl) return;
+  if (cargosEmpresa.length === 0) {
+    listEl.innerHTML = `<div style="text-align:center;padding:24px 0;color:var(--muted);font-size:0.9rem">
+      <div style="font-size:2rem;margin-bottom:8px">📋</div>
+      Aún no hay cargos registrados para esta empresa.
+    </div>`;
+    return;
+  }
+  listEl.innerHTML = cargosEmpresa.map(c => {
+    const funcs = c.funciones || [];
+    const funcPreview = funcs.slice(0, 3).map(f =>
+      `<span class="func-chip">${f.descripcion.length > 50 ? f.descripcion.slice(0, 50) + '…' : f.descripcion}</span>`
+    ).join('');
+    const extra = funcs.length > 3 ? `<span class="func-chip" style="background:var(--y-soft);color:var(--dark)">+${funcs.length - 3} más</span>` : '';
+    return `
+      <div class="cargo-item">
+        <div class="cargo-info">
+          <div class="cargo-nombre">${c.nombre}</div>
+          <div class="cargo-meta">
+            ${c.departamento ? `<span>${c.departamento}</span>` : ''}
+            ${c.calificador ? `<span>Evaluado por: ${c.calificador}</span>` : ''}
+            <span>${funcs.length} función(es)</span>
+          </div>
+          ${funcs.length ? `<div class="cargo-funcs">${funcPreview}${extra}</div>` : ''}
+        </div>
+        <button class="btn btn-danger btn-xs" onclick="eliminarCargo('${c.id}','${c.nombre.replace(/'/g, "\\'")}')" style="flex-shrink:0;white-space:nowrap">
+          🗑 Eliminar
+        </button>
+      </div>`;
+  }).join('');
+}
+
+// ── ELIMINAR CARGO ─────────────────────────────────────────
+async function eliminarCargo(id, nombre) {
+  if (!confirm(`¿Eliminar el cargo "${nombre}"?\n\nSe eliminarán también todas sus funciones.\nLas evaluaciones existentes NO se borran.`)) return;
+  try {
+    await db.from('funciones').delete().eq('cargo_id', id);
+    const { error } = await db.from('cargos').delete().eq('id', id).eq('empresa_id', empresa.id);
+    if (error) throw error;
+    cargosEmpresa = cargosEmpresa.filter(c => String(c.id) !== String(id));
+    renderListaCargos();
+  } catch (e) {
+    alert('Error al eliminar: ' + e.message);
+  }
+}
+
+init();
+</script>
+</body>
+</html>
