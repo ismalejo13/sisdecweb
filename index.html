@@ -326,22 +326,14 @@ async function renderTabEmpresas(){
       <button class="btn btn-primary btn-sm" onclick="showTab('nueva-empresa')">+ Nueva empresa</button>
     </div>
   </div>`;
-  h += '<div class="card" style="padding:0;overflow:hidden"><table class="data-table"><thead><tr><th>Empresa</th><th>RUC</th><th>Ciudad</th><th>Responsable</th><th>📋 Link registro de cargos</th><th>📊 Link evaluación</th><th>Acciones</th></tr></thead><tbody>';
+  h += '<div class="card" style="padding:0;overflow:hidden"><table class="data-table"><thead><tr><th>Empresa</th><th>RUC</th><th>Ciudad</th><th>Responsable</th><th>📊 Link evaluación</th><th>Acciones</th></tr></thead><tbody>';
   data.forEach(emp=>{
-    const linkForm = `${FORM_BASE_URL}?empresa=${emp.token_acceso}`;
     const linkEval = `${EVAL_BASE_URL}?empresa=${emp.token_acceso}`;
     h += `<tr>
       <td><div style="font-weight:600">${emp.nombre}</div><div style="font-size:0.78rem;color:var(--muted)">${emp.sector||''}</div></td>
       <td>${emp.ruc||'—'}</td>
       <td>${emp.ciudad||'—'}</td>
       <td><div>${emp.responsable}</div><div style="font-size:0.78rem;color:var(--muted)">${emp.cargo_responsable||''}</div></td>
-      <td>
-        <div class="link-box"><span>${linkForm.length>45?linkForm.slice(0,45)+'…':linkForm}</span></div>
-        <div style="display:flex;gap:6px;margin-top:6px">
-          <button class="btn btn-yellow btn-xs" onclick="copyLink('${linkForm}',this)">📋 Copiar</button>
-          <a href="${linkForm}" target="_blank" class="btn btn-outline btn-xs">🔗 Abrir</a>
-        </div>
-      </td>
       <td>
         <div class="link-box"><span>${linkEval.length>45?linkEval.slice(0,45)+'…':linkEval}</span></div>
         <div style="display:flex;gap:6px;margin-top:6px">
@@ -410,25 +402,17 @@ async function crearEmpresa(){
       token_acceso: token
     }).select().single();
     if(error) throw error;
-    const linkForm = `${FORM_BASE_URL}?empresa=${token}`;
     const linkEval = `${EVAL_BASE_URL}?empresa=${token}`;
     document.getElementById('ne-msg').innerHTML = `
-      <div class="alert alert-success">✓ Empresa creada exitosamente. Se generaron dos links:</div>
+      <div class="alert alert-success">✓ Empresa creada exitosamente.</div>
       <div style="margin-top:14px">
-        <div class="label" style="margin-bottom:6px">📋 Link de registro de cargos — comparte con los gerentes para que registren sus cargos</div>
-        <div class="link-box"><span>${linkForm}</span></div>
-        <div style="display:flex;gap:8px;margin-top:8px">
-          <button class="btn btn-yellow btn-sm" onclick="copyLink('${linkForm}',this)">📋 Copiar link de registro</button>
-          <a href="${linkForm}" target="_blank" class="btn btn-outline btn-sm">🔗 Abrir</a>
-        </div>
-      </div>
-      <div style="margin-top:16px">
-        <div class="label" style="margin-bottom:6px">📊 Link de evaluación — para cuando el evaluador vaya a calificar empleados</div>
+        <div class="label" style="margin-bottom:6px">📊 Link de evaluación — comparte con el evaluador para que califique a los empleados</div>
         <div class="link-box"><span>${linkEval}</span></div>
         <div style="display:flex;gap:8px;margin-top:8px">
           <button class="btn btn-primary btn-sm" onclick="copyLink('${linkEval}',this)">📋 Copiar link de evaluación</button>
           <a href="${linkEval}" target="_blank" class="btn btn-outline btn-sm">🔗 Abrir</a>
         </div>
+        <div class="alert" style="margin-top:12px;font-size:0.84rem">ℹ️ El evaluador puede compartir el link de registro de cargos directamente desde la pantalla de evaluación.</div>
       </div>`;
     loadKPIs();
   } catch(e){
