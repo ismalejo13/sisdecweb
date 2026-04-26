@@ -290,7 +290,7 @@ function showTab(tab){
 async function renderTabEmpresas(){
   const [{data, error}, {data: evData}] = await Promise.all([
     db.from('empresas').select('*').order('created_at',{ascending:false}),
-    db.from('evaluaciones').select('empresa_id, promedio, nombre_empleado')
+    db.from('evaluaciones').select('empresa_id, promedio, nombre_empleado, nombre_evaluador, cargos(nombre)')
   ]);
   const c = document.getElementById('tab-content');
   if(error){ c.innerHTML = `<div class="alert alert-error">Error: ${error.message}</div>`; return; }
@@ -303,8 +303,10 @@ async function renderTabEmpresas(){
   const evalsByEmp = {};
   (evData||[]).forEach(ev => {
     if(!evalsByEmp[ev.empresa_id]) evalsByEmp[ev.empresa_id] = [];
-    evalsByEmp[ev.empresa_id].push(parseFloat(ev.promedio));
+    evalsByEmp[ev.empresa_id].push(ev);
   });
+
+  function nivel(p){ return p>=7.9?{l:'A',cls:'badge-green',txt:'Sobresaliente'}:p>=5?{l:'C',cls:'badge-amber',txt:'Aprobado'}:{l:'F',cls:'badge-red',txt:'Insuficiente'}; }
 
   let h = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
     <div style="font-size:0.92rem;color:var(--muted)">${data.length} empresa(s) registrada(s)</div>
@@ -313,26 +315,50 @@ async function renderTabEmpresas(){
       <button class="btn btn-primary btn-sm" onclick="showTab('nueva-empresa')">+ Nueva empresa</button>
     </div>
   </div>`;
-  h += '<div class="card" style="padding:0;overflow:hidden"><table class="data-table"><thead><tr><th>Empresa</th><th>RUC</th><th>Ciudad</th><th>Responsable</th><th style="text-align:center">Evals</th><th style="text-align:center">Promedio</th><th>📊 Link evaluación</th><th>Acciones</th></tr></thead><tbody>';
-  
+
+  h += `<div class="card" style="padding:0;overflow:hidden"><table class="data-table">
+    <thead><tr>
+      <th>Empresa</th><th>RUC</th><th>Ciudad</th><th>Responsable</th>
+      <th style="text-align:center">Evals</th>
+      <th style="text-align:center">Promedio</th>
+      <th style="text-align:center">Ranking</th>
+      <th>📊 Link evaluación</th><th>Acciones</th>
+    </tr></thead><tbody>`;
+
   data.forEach(emp => {
     const linkEval = `${EVAL_BASE_URL}?empresa=${emp.token_acceso}`;
-    const proms = evalsByEmp[emp.id] || [];
-    const evalCount = proms.length;
-    const prom = evalCount ? (proms.reduce((a,b)=>a+b,0)/proms.length) : null;
-    const bc = prom===null ? '' : prom>=8 ? 'badge-green' : prom>=6 ? 'badge-amber' : 'badge-red';
-    
+    const evs = evalsByEmp[emp.id] || [];
+    const evalCount = evs.length;
+    const proms = evs.map(e=>parseFloat(e.promedio)).filter(x=>!isNaN(x));
+    const prom = proms.length ? proms.reduce((a,b)=>a+b,0)/proms.length : null;
+    const bc = prom===null?'':prom>=7.9?'badge-green':prom>=5?'badge-amber':'badge-red';
+
+    const cntA = proms.filter(p=>p>=7.9).length;
+    const cntC = proms.filter(p=>p>=5&&p<7.9).length;
+    const cntF = proms.filter(p=>p<5).length;
+
+    const rankingHtml = evalCount===0
+      ? `<span style="color:var(--muted);font-size:0.8rem">—</span>`
+      : `<div style="display:flex;gap:4px;justify-content:center;cursor:pointer" onclick="verRankingEmpresa('${emp.id}','${emp.nombre.replace(/'/g,"\\'")}')">
+          ${cntA>0?`<span class="badge badge-green" title="Sobresaliente (7.9-10)">A·${cntA}</span>`:''}
+          ${cntC>0?`<span class="badge badge-amber" title="Aprobado (5.0-7.8)">C·${cntC}</span>`:''}
+          ${cntF>0?`<span class="badge badge-red" title="Insuficiente (0-4.9)">F·${cntF}</span>`:''}
+        </div>`;
+
     h += `<tr>
       <td><div style="font-weight:600">${emp.nombre}</div><div style="font-size:0.78rem;color:var(--muted)">${emp.sector||''}</div></td>
       <td>${emp.ruc||'—'}</td>
       <td>${emp.ciudad||'—'}</td>
       <td><div>${emp.responsable}</div><div style="font-size:0.78rem;color:var(--muted)">${emp.cargo_responsable||''}</div></td>
       <td style="text-align:center">
-        <span class="badge badge-blue" style="cursor:pointer" onclick="verEvaluaciones('${emp.id}','${emp.nombre}')">${evalCount}</span>
+        <span class="badge badge-blue" style="cursor:pointer" onclick="verEvaluaciones('${emp.id}','${emp.nombre.replace(/'/g,"\\'")}')">
+          ${evalCount}
+        </span>
       </td>
       <td style="text-align:center">
-        ${prom!==null ? `<span class="badge ${bc}">${prom.toFixed(1)}</span>` : '<span style="color:var(--muted);font-size:0.8rem">—</span>'}
+        ${prom!==null?`<span class="badge ${bc}">${prom.toFixed(1)}</span>`:'<span style="color:var(--muted);font-size:0.8rem">—</span>'}
       </td>
+      <td style="text-align:center">${rankingHtml}</td>
       <td>
         <div class="link-box"><span>${linkEval.length>40?linkEval.slice(0,40)+'…':linkEval}</span></div>
         <div style="display:flex;gap:6px;margin-top:6px">
@@ -342,14 +368,102 @@ async function renderTabEmpresas(){
       </td>
       <td>
         <div style="display:flex;flex-direction:column;gap:5px">
-          <button class="btn btn-outline btn-xs" onclick="verEvaluaciones('${emp.id}','${emp.nombre}')">Ver evaluaciones</button>
-          <button class="btn btn-danger btn-xs" onclick="eliminarEmpresa('${emp.id}','${emp.nombre}')">Eliminar</button>
+          <button class="btn btn-outline btn-xs" onclick="verEvaluaciones('${emp.id}','${emp.nombre.replace(/'/g,"\\'")}')">Ver evaluaciones</button>
+          <button class="btn btn-danger btn-xs" onclick="eliminarEmpresa('${emp.id}','${emp.nombre.replace(/'/g,"\\'")}')">Eliminar</button>
         </div>
       </td>
     </tr>`;
   });
   h += '</tbody></table></div>';
   c.innerHTML = h;
+}
+
+async function verRankingEmpresa(empId, empNombre){
+  const modal = document.getElementById('modal-eval');
+  const body  = document.getElementById('modal-eval-body');
+  body.innerHTML = '<div style="text-align:center;padding:20px"><span class="spinner"></span></div>';
+  modal.style.display = 'flex';
+  document.getElementById('modal-eval-title').textContent = empNombre + ' · Ranking de empleados';
+  document.getElementById('modal-eval-sub').textContent   = 'Ordenados por promedio, de mayor a menor';
+
+  const {data} = await db.from('evaluaciones')
+    .select('id, nombre_empleado, nombre_evaluador, promedio, created_at, cargos(nombre)')
+    .eq('empresa_id', empId)
+    .order('promedio', {ascending: false});
+
+  if(!data?.length){
+    body.innerHTML = '<div class="empty-state"><div class="ei">📋</div><p>Sin evaluaciones aún.</p></div>';
+    return;
+  }
+
+  function nivelInfo(p){
+    if(p>=7.9) return {letra:'A', label:'Sobresaliente', cls:'badge-green'};
+    if(p>=5)   return {letra:'C', label:'Aprobado',      cls:'badge-amber'};
+    return             {letra:'F', label:'Insuficiente',  cls:'badge-red'};
+  }
+
+  const cntA = data.filter(e=>parseFloat(e.promedio)>=7.9).length;
+  const cntC = data.filter(e=>parseFloat(e.promedio)>=5&&parseFloat(e.promedio)<7.9).length;
+  const cntF = data.filter(e=>parseFloat(e.promedio)<5).length;
+
+  let h = `<div style="display:flex;gap:10px;margin-bottom:18px;flex-wrap:wrap">
+    <div class="kpi" style="padding:12px 16px;flex:1;min-width:100px">
+      <div class="kpi-icon">🏆</div>
+      <div><div class="kpi-val" style="font-size:1.5rem;color:var(--green)">${cntA}</div>
+      <div class="kpi-lbl">Sobresaliente (A)</div></div>
+    </div>
+    <div class="kpi" style="padding:12px 16px;flex:1;min-width:100px">
+      <div class="kpi-icon">📘</div>
+      <div><div class="kpi-val" style="font-size:1.5rem;color:#8a5a00">${cntC}</div>
+      <div class="kpi-lbl">Aprobado (C)</div></div>
+    </div>
+    <div class="kpi" style="padding:12px 16px;flex:1;min-width:100px">
+      <div class="kpi-icon">⚠️</div>
+      <div><div class="kpi-val" style="font-size:1.5rem;color:var(--red)">${cntF}</div>
+      <div class="kpi-lbl">Insuficiente (F)</div></div>
+    </div>
+  </div>`;
+
+  h += `<table class="data-table" style="width:100%">
+    <thead><tr>
+      <th style="text-align:center">#</th>
+      <th>Empleado</th>
+      <th>Cargo</th>
+      <th style="text-align:center">Promedio</th>
+      <th style="text-align:center">Nivel</th>
+      <th>Detalle</th>
+    </tr></thead><tbody>`;
+
+  data.forEach((ev, i) => {
+    const p = parseFloat(ev.promedio)||0;
+    const n = nivelInfo(p);
+    const barColor = p>=7.9?'var(--green)':p>=5?'#d97706':'var(--red)';
+    h += `<tr>
+      <td style="text-align:center;font-size:0.82rem;color:var(--muted);font-weight:600">${i+1}</td>
+      <td>
+        <div style="font-weight:600">${ev.nombre_empleado}</div>
+        <div style="font-size:0.75rem;color:var(--muted)">${ev.nombre_evaluador||''}</div>
+      </td>
+      <td style="font-size:0.84rem;color:var(--muted)">${ev.cargos?.nombre||'—'}</td>
+      <td style="text-align:center">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:4px">
+          <span style="font-weight:700;font-size:1rem;color:${barColor}">${p.toFixed(1)}</span>
+          <div style="width:60px;height:5px;background:rgba(0,0,0,0.07);border-radius:999px;overflow:hidden">
+            <div style="width:${Math.round(p*10)}%;height:100%;background:${barColor};border-radius:999px"></div>
+          </div>
+        </div>
+      </td>
+      <td style="text-align:center">
+        <span class="badge ${n.cls}">${n.letra} · ${n.label}</span>
+      </td>
+      <td>
+        <button class="btn btn-outline btn-xs" onclick="verDetalleEval('${ev.id}')">Ver detalle</button>
+      </td>
+    </tr>`;
+  });
+
+  h += '</tbody></table>';
+  body.innerHTML = h;
 }
 
 function copyLink(link, btn){
