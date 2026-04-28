@@ -1289,39 +1289,4 @@ document.getElementById('modal-eval').addEventListener('click', function(e){
 });
 </script>
 </body>
-</html>));
-  const WB = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(WB, XLSX.utils.aoa_to_sheet(rows), 'Empresas');
-  XLSX.writeFile(WB, 'SISDEC_Empresas.xlsx');
-}
-
-async function exportarEvaluaciones(filtroEmpresaId=null){
-  let query = db.from('evaluaciones')
-    .select('*, empresas(nombre), cargos(nombre)')
-    .order('created_at',{ascending:false});
-  if(filtroEmpresaId) query = query.eq('empresa_id', filtroEmpresaId);
-  const {data} = await query;
-  if(!data?.length){ alert('No hay evaluaciones.'); return; }
-  const rows = [['Fecha','Empresa','Cargo','Empleado','Evaluador','Promedio','Nivel']];
-  data.forEach(e=>{
-    const p = parseFloat(e.promedio)||0;
-    const n = nivelInfo(p);
-    rows.push([
-      new Date(e.created_at).toLocaleDateString('es-EC'),
-      e.empresas?.nombre||'', e.cargos?.nombre||'',
-      e.nombre_empleado, e.nombre_evaluador||'',
-      p.toFixed(2), `${n.letra} - ${n.label}`
-    ]);
-  });
-  const WB = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(WB, XLSX.utils.aoa_to_sheet(rows), 'Evaluaciones');
-  XLSX.writeFile(WB, 'SISDEC_Evaluaciones.xlsx');
-}
-
-/* ─── CERRAR MODAL AL CLICK FUERA ─── */
-document.getElementById('modal-eval').addEventListener('click', function(e){
-  if(e.target === this) this.style.display = 'none';
-});
-</script>
-</body>
 </html>
