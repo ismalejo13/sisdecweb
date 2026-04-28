@@ -226,6 +226,78 @@ select:focus,input:focus{outline:none;border-color:var(--y);box-shadow:0 0 0 4px
   </div>
 </div>
 
+<!-- MODAL: Plan de Mejora / Desarrollo -->
+<div id="modal-plan" class="overlay" style="display:none">
+  <div class="modal" style="width:min(860px,100%);max-height:92vh;display:flex;flex-direction:column">
+    <div style="flex-shrink:0">
+      <div class="modal-title" id="plan-titulo">Plan Individual</div>
+      <div class="modal-sub" id="plan-subtitulo"></div>
+    </div>
+
+    <!-- Sección 1: Datos generales (solo lectura) -->
+    <div style="background:#f9f8f5;border:1px solid var(--border);border-radius:11px;padding:14px 16px;margin-bottom:14px;flex-shrink:0">
+      <div style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:var(--muted);margin-bottom:10px">1. Datos Generales</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
+        <div><div class="label">Evaluado</div><div id="plan-nombre" style="font-weight:600;font-size:0.9rem"></div></div>
+        <div><div class="label">Cargo</div><div id="plan-cargo" style="font-size:0.88rem"></div></div>
+        <div><div class="label">Calificación</div><div id="plan-calif" style="font-weight:700;font-size:1.1rem"></div></div>
+        <div><div class="label">Evaluador</div><div id="plan-evaluador" style="font-size:0.88rem"></div></div>
+        <div><div class="label">Empresa</div><div id="plan-empresa" style="font-size:0.88rem"></div></div>
+        <div><div class="label">Fecha</div><div id="plan-fecha" style="font-size:0.88rem"></div></div>
+      </div>
+    </div>
+
+    <div style="overflow-y:auto;flex:1;padding-right:2px">
+      <!-- Sección 2: Análisis -->
+      <div style="margin-bottom:16px">
+        <label class="label" id="plan-sec2-label">2. Análisis de causa del mal desempeño</label>
+        <textarea id="plan-analisis" rows="5"
+          style="width:100%;padding:11px 14px;border:1px solid rgba(0,0,0,0.11);border-radius:11px;
+                 font-family:'DM Sans',sans-serif;font-size:0.88rem;resize:vertical;
+                 background:#fff;color:var(--dark);line-height:1.6;transition:border-color 0.2s"
+          placeholder="Describe las causas o factores que han incidido en el desempeño..."></textarea>
+      </div>
+
+      <!-- Sección 3: Plan de acción -->
+      <div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+          <label class="label" id="plan-sec3-label" style="margin-bottom:0">3. Plan de acción de mejoramiento</label>
+          <button class="btn btn-outline btn-xs" onclick="agregarFilaPlan()">+ Agregar acción</button>
+        </div>
+        <div style="border:1px solid var(--border);border-radius:11px;overflow:hidden">
+          <table style="width:100%;border-collapse:collapse">
+            <thead>
+              <tr style="background:#f5f3ee">
+                <th style="padding:9px 12px;text-align:left;font-size:0.68rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);font-weight:600;width:50%">Acción / Actividad</th>
+                <th style="padding:9px 12px;text-align:left;font-size:0.68rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);font-weight:600;width:20%">Fecha compromiso</th>
+                <th style="padding:9px 12px;text-align:left;font-size:0.68rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);font-weight:600;width:24%">Responsable</th>
+                <th style="width:6%"></th>
+              </tr>
+            </thead>
+            <tbody id="plan-acciones-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="modal-actions" style="flex-shrink:0;margin-top:16px;border-top:1px solid var(--border);padding-top:14px">
+      <div style="display:flex;gap:8px;flex:1;flex-wrap:wrap">
+        <div id="plan-saved-badge" style="display:none;align-items:center;gap:6px;font-size:0.82rem;color:var(--green);font-weight:600">
+          ✓ Guardado
+        </div>
+      </div>
+      <button class="btn btn-outline" onclick="document.getElementById('modal-plan').style.display='none'">Cerrar</button>
+      <button class="btn btn-outline btn-sm" id="btn-plan-pdf" onclick="generarPDFDesdePlan()" style="display:none">
+        📄 Descargar PDF
+      </button>
+      <button class="btn btn-primary" id="btn-plan-guardar" onclick="guardarPlan()">
+        💾 Guardar plan
+      </button>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL: detalle evaluación / ranking -->
 <div id="modal-eval" class="overlay" style="display:none">
   <div class="modal">
@@ -565,6 +637,7 @@ async function renderTabEvaluaciones(filtroEmpresaId=null, filtroNombre=null){
       <td>
         <div style="display:flex;flex-direction:column;gap:5px">
           <button class="btn btn-outline btn-xs" onclick="verDetalleEval('${ev.id}')">Ver detalle</button>
+          ${(()=>{ const esSob = p>=7.9; const esIns = p<5&&p>0; return (esSob||esIns)?`<button class="btn btn-xs ${esSob?'btn-yellow':'btn-danger'}" onclick="generarPlanMejoramiento('${ev.id}','${ev.nombre_empleado.replace(/'/g,"\\'")}',${esSob})">${esSob?'⭐ Plan desarrollo':'📋 Plan mejora'}</button>`:''; })()}
           <button class="btn btn-danger btn-xs"
                   onclick="eliminarEvaluacion('${ev.id}','${ev.nombre_empleado.replace(/'/g,"\\'")}')">
             🗑 Eliminar
@@ -1133,11 +1206,172 @@ async function generarInformeTabular(empId, empNombre){
 }
 
 /* ─── PLAN INDIVIDUAL DE MEJORAMIENTO / DESARROLLO ─── */
+// Estado global del plan abierto
+let _planEvalId = null, _planEsSobresaliente = false, _planData = null;
+
 async function generarPlanMejoramiento(evalId, empleadoNombre, esSobresaliente){
+  _planEvalId = evalId;
+  _planEsSobresaliente = esSobresaliente;
+  _planData = null;
+
+  const modal = document.getElementById('modal-plan');
+  modal.style.display = 'flex';
+
+  // Títulos
+  const titulo = esSobresaliente
+    ? 'Plan Individual de Desarrollo y Reconocimiento'
+    : 'Plan Individual de Mejoramiento del Desempeño';
+  document.getElementById('plan-titulo').textContent = titulo;
+  document.getElementById('plan-sec2-label').textContent = esSobresaliente
+    ? '2. Fortalezas y logros destacados'
+    : '2. Análisis de causa del mal desempeño';
+  document.getElementById('plan-sec3-label').textContent = esSobresaliente
+    ? '3. Plan de acción de desarrollo y reconocimiento'
+    : '3. Plan de acción de mejoramiento del desempeño';
+
+  // Cargar datos de la evaluación
   const {data: ev} = await db.from('evaluaciones')
     .select('*, empresas(nombre), cargos(nombre)')
-    .eq('id', evalId)
-    .single();
+    .eq('id', evalId).single();
+  if(!ev){ alert('No se encontró la evaluación.'); modal.style.display='none'; return; }
+
+  const p = parseFloat(ev.promedio)||0;
+  const n = nivelInfo(p);
+  const hoy = new Date(ev.created_at).toLocaleDateString('es-EC',{day:'2-digit',month:'2-digit',year:'numeric'});
+
+  document.getElementById('plan-nombre').textContent = ev.nombre_empleado||'';
+  document.getElementById('plan-cargo').textContent   = ev.cargos?.nombre||'—';
+  document.getElementById('plan-empresa').textContent = ev.empresas?.nombre||'—';
+  document.getElementById('plan-evaluador').textContent = ev.nombre_evaluador||'—';
+  document.getElementById('plan-fecha').textContent   = hoy;
+  const califEl = document.getElementById('plan-calif');
+  califEl.textContent = p.toFixed(1)+'/10';
+  califEl.style.color = n.color;
+  document.getElementById('plan-subtitulo').textContent = ev.nombre_empleado + ' · ' + (ev.cargos?.nombre||'');
+
+  // Intentar cargar plan existente de la BD
+  const {data: planExistente} = await db.from('planes_mejoramiento')
+    .select('*').eq('evaluacion_id', evalId).maybeSingle();
+
+  document.getElementById('plan-analisis').value = planExistente?.analisis || '';
+  const acciones = planExistente?.acciones || [{accion:'',fecha:'',responsable:''}];
+  renderFilasPlan(acciones);
+
+  // Mostrar badge guardado y botón PDF si ya existe
+  const savedBadge = document.getElementById('plan-saved-badge');
+  const btnPDF = document.getElementById('btn-plan-pdf');
+  if(planExistente){
+    savedBadge.style.display = 'flex';
+    btnPDF.style.display = '';
+    _planData = ev;
+  } else {
+    savedBadge.style.display = 'none';
+    btnPDF.style.display = 'none';
+  }
+}
+
+function renderFilasPlan(acciones){
+  const tbody = document.getElementById('plan-acciones-body');
+  tbody.innerHTML = '';
+  acciones.forEach((a, i) => {
+    const tr = document.createElement('tr');
+    tr.style.borderTop = '1px solid rgba(0,0,0,0.06)';
+    tr.innerHTML = `
+      <td style="padding:8px 10px">
+        <input type="text" value="${(a.accion||'').replace(/"/g,'&quot;')}"
+          style="width:100%;border:1px solid rgba(0,0,0,0.09);border-radius:8px;padding:7px 10px;
+                 font-size:0.86rem;font-family:'DM Sans',sans-serif;background:#fff"
+          placeholder="Describir la acción a tomar..."/>
+      </td>
+      <td style="padding:8px 10px">
+        <input type="date" value="${a.fecha||''}"
+          style="width:100%;border:1px solid rgba(0,0,0,0.09);border-radius:8px;padding:7px 10px;
+                 font-size:0.86rem;font-family:'DM Sans',sans-serif;background:#fff"/>
+      </td>
+      <td style="padding:8px 10px">
+        <input type="text" value="${(a.responsable||'').replace(/"/g,'&quot;')}"
+          style="width:100%;border:1px solid rgba(0,0,0,0.09);border-radius:8px;padding:7px 10px;
+                 font-size:0.86rem;font-family:'DM Sans',sans-serif;background:#fff"
+          placeholder="Responsable..."/>
+      </td>
+      <td style="padding:8px 6px;text-align:center">
+        <button onclick="this.closest('tr').remove()"
+          style="background:none;border:none;cursor:pointer;font-size:1rem;color:var(--muted);padding:4px"
+          title="Eliminar fila">🗑</button>
+      </td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function agregarFilaPlan(){
+  renderFilasPlan([...leerAccionesPlan(), {accion:'',fecha:'',responsable:''}]);
+  // Enfocar el último input
+  const rows = document.getElementById('plan-acciones-body').querySelectorAll('tr');
+  rows[rows.length-1]?.querySelector('input')?.focus();
+}
+
+function leerAccionesPlan(){
+  return Array.from(document.getElementById('plan-acciones-body').querySelectorAll('tr')).map(tr => {
+    const inputs = tr.querySelectorAll('input');
+    return { accion: inputs[0]?.value||'', fecha: inputs[1]?.value||'', responsable: inputs[2]?.value||'' };
+  });
+}
+
+async function guardarPlan(){
+  if(!_planEvalId){ return; }
+  const btn = document.getElementById('btn-plan-guardar');
+  btn.innerHTML = '<span class="spinner" style="border-top-color:#fff"></span> Guardando...';
+  btn.disabled = true;
+
+  const analisis = document.getElementById('plan-analisis').value.trim();
+  const acciones = leerAccionesPlan();
+
+  const payload = {
+    evaluacion_id: _planEvalId,
+    tipo: _planEsSobresaliente ? 'desarrollo' : 'mejora',
+    analisis,
+    acciones,
+    updated_at: new Date().toISOString()
+  };
+
+  // Upsert (insertar o actualizar según evaluacion_id)
+  const {error} = await db.from('planes_mejoramiento')
+    .upsert(payload, { onConflict: 'evaluacion_id' });
+
+  btn.innerHTML = '💾 Guardar plan';
+  btn.disabled = false;
+
+  if(error){
+    alert('Error al guardar: ' + error.message);
+    return;
+  }
+
+  document.getElementById('plan-saved-badge').style.display = 'flex';
+  document.getElementById('btn-plan-pdf').style.display = '';
+
+  // Cargar datos de evaluacion para el PDF
+  if(!_planData){
+    const {data: ev} = await db.from('evaluaciones')
+      .select('*, empresas(nombre), cargos(nombre)')
+      .eq('id', _planEvalId).single();
+    _planData = ev;
+  }
+}
+
+async function generarPDFDesdePlan(){
+  if(!_planEvalId) return;
+  // Leer los datos actuales del formulario
+  const analisis = document.getElementById('plan-analisis').value.trim();
+  const acciones = leerAccionesPlan();
+
+  // Obtener datos de la evaluación
+  let ev = _planData;
+  if(!ev){
+    const {data} = await db.from('evaluaciones')
+      .select('*, empresas(nombre), cargos(nombre)')
+      .eq('id', _planEvalId).single();
+    ev = data;
+  }
   if(!ev){ alert('No se encontró la evaluación.'); return; }
 
   const {jsPDF} = window.jspdf;
@@ -1145,23 +1379,17 @@ async function generarPlanMejoramiento(evalId, empleadoNombre, esSobresaliente){
   const W=210, mg=14;
   const hoy = new Date().toLocaleDateString('es-EC',{day:'2-digit',month:'2-digit',year:'numeric'});
   const p = parseFloat(ev.promedio)||0;
+  const esSobresaliente = _planEsSobresaliente;
   const titulo = esSobresaliente
     ? 'PLAN INDIVIDUAL DE DESARROLLO Y RECONOCIMIENTO'
     : 'PLAN INDIVIDUAL DE MEJORAMIENTO DEL DESEMPEÑO';
 
-  // ── Cabecera ──
   const logoEl = document.querySelector('.login-logo img') || document.querySelector('.logo-wrap img');
-
-  // Marco principal
   doc.setDrawColor(26,31,42); doc.setLineWidth(0.6);
   doc.rect(mg, 10, W-2*mg-36, 22);
-
   if(logoEl) doc.addImage(logoEl.src,'JPEG', mg+2, 12, 18, 18);
-
   doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(26,31,42);
   doc.text(titulo, W/2-18, 23, {align:'center'});
-
-  // Caja versión
   doc.rect(W-mg-34, 10, 34, 22);
   doc.setFont('helvetica','normal'); doc.setFontSize(7); doc.setTextColor(107,117,133);
   doc.text('Versión: 01', W-mg-17, 18, {align:'center'});
@@ -1169,11 +1397,10 @@ async function generarPlanMejoramiento(evalId, empleadoNombre, esSobresaliente){
   doc.text(ev.empresas?.nombre||'', W-mg-17, 30, {align:'center'});
 
   let y = 38;
-
-  // ── Sección 1: DATOS GENERALES ──
   const secH = 7;
-  doc.setFillColor(220,218,215);
-  doc.rect(mg, y, W-2*mg, secH, 'F');
+
+  // Sección 1
+  doc.setFillColor(220,218,215); doc.rect(mg, y, W-2*mg, secH, 'F');
   doc.setFont('helvetica','bold'); doc.setFontSize(8); doc.setTextColor(26,31,42);
   doc.text('1.    DATOS GENERALES:', mg+4, y+5);
   y += secH;
@@ -1187,8 +1414,7 @@ async function generarPlanMejoramiento(evalId, empleadoNombre, esSobresaliente){
     doc.text(valor||'', xStart+3, yPos+10);
   }
 
-  const cw = (W-2*mg)/3;
-  const dh = 14;
+  const cw = (W-2*mg)/3, dh = 14;
   celdaDatos('NOMBRE DEL EVALUADO:', ev.nombre_empleado||'', mg, cw, y, dh);
   celdaDatos('CARGO DEL EVALUADO:', ev.cargos?.nombre||'', mg+cw, cw, y, dh);
   celdaDatos('FECHA DE EVALUACION:', hoy, mg+cw*2, cw, y, dh);
@@ -1197,38 +1423,38 @@ async function generarPlanMejoramiento(evalId, empleadoNombre, esSobresaliente){
   celdaDatos('CARGO EVALUADOR:', '', mg+cw, cw, y, dh);
   const rgb = p>=7.9?[22,163,74]:p>=5?[180,120,0]:[220,38,38];
   celdaDatos('CALIFICACION DEL EVALUADO:', '', mg+cw*2, cw, y, dh);
-  // Calificación con color
   doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(...rgb);
   doc.text(p.toFixed(1)+'/10', mg+cw*2+3, y+11);
   y += dh + 6;
 
-  // ── Sección 2 ──
-  const sec2Label = esSobresaliente
-    ? '2.    FORTALEZAS Y LOGROS DESTACADOS'
-    : '2.    ANALISIS DE CAUSA DEL MAL DESEMPEÑO';
-  doc.setFillColor(220,218,215);
-  doc.rect(mg, y, W-2*mg, secH, 'F');
+  // Sección 2
+  const sec2Label = esSobresaliente ? '2.    FORTALEZAS Y LOGROS DESTACADOS' : '2.    ANALISIS DE CAUSA DEL MAL DESEMPEÑO';
+  doc.setFillColor(220,218,215); doc.rect(mg, y, W-2*mg, secH, 'F');
   doc.setFont('helvetica','bold'); doc.setFontSize(8); doc.setTextColor(26,31,42);
   doc.text(sec2Label, mg+4, y+5);
   y += secH;
   doc.setDrawColor(180,178,175); doc.setLineWidth(0.2);
-  doc.rect(mg, y, W-2*mg, 40);
-  y += 40 + 6;
+  if(analisis){
+    const analLines = doc.splitTextToSize(analisis, W-2*mg-6);
+    const analH = Math.max(40, analLines.length*5+6);
+    doc.rect(mg, y, W-2*mg, analH);
+    doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(26,31,42);
+    doc.text(analLines, mg+3, y+6);
+    y += analH + 6;
+  } else {
+    doc.rect(mg, y, W-2*mg, 40);
+    y += 40 + 6;
+  }
 
-  // ── Sección 3 ──
-  const sec3Label = esSobresaliente
-    ? '3.    PLAN DE ACCION DE DESARROLLO Y RECONOCIMIENTO'
-    : '3.    PLAN DE ACCION DE MEJORAMIENTO DE DESEMPEÑO';
-  doc.setFillColor(220,218,215);
-  doc.rect(mg, y, W-2*mg, secH, 'F');
+  // Sección 3
+  const sec3Label = esSobresaliente ? '3.    PLAN DE ACCION DE DESARROLLO Y RECONOCIMIENTO' : '3.    PLAN DE ACCION DE MEJORAMIENTO DE DESEMPEÑO';
+  doc.setFillColor(220,218,215); doc.rect(mg, y, W-2*mg, secH, 'F');
   doc.setFont('helvetica','bold'); doc.setFontSize(8); doc.setTextColor(26,31,42);
   doc.text(sec3Label, mg+4, y+5);
   y += secH;
 
-  // Cabecera tabla plan
   const colsP = [{label:'ACCION',w:W-2*mg-56},{label:'FECHA',w:30},{label:'RESPONSABLE',w:26}];
-  doc.setFillColor(245,243,238);
-  doc.rect(mg, y, W-2*mg, 7, 'F');
+  doc.setFillColor(245,243,238); doc.rect(mg, y, W-2*mg, 7, 'F');
   doc.setDrawColor(180,178,175); doc.setLineWidth(0.2);
   doc.rect(mg, y, W-2*mg, 7);
   doc.setFont('helvetica','bold'); doc.setFontSize(7); doc.setTextColor(26,31,42);
@@ -1240,40 +1466,45 @@ async function generarPlanMejoramiento(evalId, empleadoNombre, esSobresaliente){
   });
   y += 7;
 
-  for(let i=0; i<9; i++){
+  // Filas de acciones (mínimo 9)
+  const filasMin = Math.max(9, acciones.length);
+  for(let i=0; i<filasMin; i++){
     if(y>265){ doc.addPage(); y=20; }
-    doc.setFillColor(255,255,255);
-    doc.rect(mg, y, W-2*mg, 8, 'F');
+    const ac = acciones[i]||{accion:'',fecha:'',responsable:''};
+    const acLines = ac.accion ? doc.splitTextToSize(ac.accion, colsP[0].w-6) : [''];
+    const rh = Math.max(8, acLines.length*4.5+3);
+    doc.setFillColor(255,255,255); doc.rect(mg, y, W-2*mg, rh, 'F');
     doc.setDrawColor(200,198,195); doc.setLineWidth(0.15);
-    doc.rect(mg, y, W-2*mg, 8);
-    // bullet
-    doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(26,31,42);
-    doc.text('•', mg+3, y+5.5);
-    // líneas verticales
-    cx2 = mg+colsP[0].w;
-    doc.line(cx2, y, cx2, y+8);
-    cx2 += colsP[1].w;
-    doc.line(cx2, y, cx2, y+8);
-    y += 8;
+    doc.rect(mg, y, W-2*mg, rh);
+    cx2 = mg+colsP[0].w; doc.line(cx2, y, cx2, y+rh);
+    cx2 += colsP[1].w; doc.line(cx2, y, cx2, y+rh);
+    if(ac.accion){
+      doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(26,31,42);
+      doc.text(acLines, mg+4, y+5);
+      if(ac.fecha){ doc.text(ac.fecha, mg+colsP[0].w+3, y+5); }
+      if(ac.responsable){
+        const respL = doc.splitTextToSize(ac.responsable, colsP[2].w-4);
+        doc.text(respL, mg+colsP[0].w+colsP[1].w+3, y+5);
+      }
+    } else {
+      doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(26,31,42);
+      doc.text('•', mg+3, y+5.5);
+    }
+    y += rh;
   }
   y += 8;
 
-  // ── Firmas ──
-  const fw = (W-2*mg)/3;
-  const fh = 20;
+  // Firmas
+  const fw = (W-2*mg)/3, fh = 20;
   ['FIRMA EVALUADO:', 'FIRMA EVALUADOR', 'FECHA:'].forEach((lbl, fi) => {
     const fx = mg + fw*fi;
     doc.setDrawColor(180,178,175); doc.setLineWidth(0.2);
     doc.rect(fx, y, fw, fh);
     doc.setFont('helvetica','bold'); doc.setFontSize(7); doc.setTextColor(45,52,68);
     doc.text(lbl, fx+3, y+5);
-    if(fi===2){ // Fecha, poner la actual
-      doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(26,31,42);
-      doc.text(hoy, fx+3, y+13);
-    }
+    if(fi===2){ doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(26,31,42); doc.text(hoy, fx+3, y+13); }
   });
 
-  // ── Footer ──
   y += fh + 6;
   doc.setDrawColor(242,201,76); doc.setLineWidth(0.5); doc.line(mg,y,W-mg,y); y+=4;
   doc.setFont('helvetica','normal'); doc.setFontSize(6.5); doc.setTextColor(150,158,170);
