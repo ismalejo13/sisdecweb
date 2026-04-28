@@ -167,24 +167,6 @@ select:focus,input:focus{outline:none;border-color:var(--y);box-shadow:0 0 0 4px
 .page{animation:fadeIn 0.2s ease}
 @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 
-/* SEARCH & FILTER BAR */
-.search-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;
-  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);
-  padding:14px 16px;margin-bottom:16px;box-shadow:var(--shadow);}
-.search-input-wrap{position:relative;flex:1;min-width:200px;}
-.search-input-wrap .si{position:absolute;left:12px;top:50%;transform:translateY(-50%);
-  color:var(--muted);font-size:0.9rem;pointer-events:none;}
-.search-input-wrap input{padding-left:34px!important;}
-.filter-chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
-.chip{display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:999px;
-  border:1px solid var(--border);background:#fff;font-size:0.78rem;font-weight:600;
-  color:var(--muted);cursor:pointer;transition:all 0.15s;white-space:nowrap;}
-.chip:hover{border-color:var(--y);color:var(--dark)}
-.chip.active{background:var(--dark);border-color:var(--dark);color:#fff}
-.results-count{font-size:0.82rem;color:var(--muted);white-space:nowrap;}
-.no-results{text-align:center;padding:32px 20px;color:var(--muted);font-size:0.9rem;}
-tr.hidden-row{display:none!important;}
-
 @media(max-width:800px){
   .grid2,.grid3{grid-template-columns:1fr}
   .data-table{display:block;overflow-x:auto}
@@ -404,39 +386,15 @@ async function renderTabEmpresas(){
     evalsByEmp[ev.empresa_id].push(parseFloat(ev.promedio));
   });
 
-  // Ciudades únicas para filtro
-  const ciudades = [...new Set(data.map(e=>e.ciudad||'').filter(Boolean))].sort();
-
-  let h = `
-  <!-- BUSCADOR Y FILTROS -->
-  <div class="search-bar">
-    <div class="search-input-wrap">
-      <span class="si">🔍</span>
-      <input type="text" id="emp-search" placeholder="Buscar por nombre, RUC, responsable…"
-        style="border-radius:999px;" oninput="filtrarEmpresas()"/>
-    </div>
-    <div class="filter-chips">
-      <span style="font-size:0.72rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.1em">Ciudad:</span>
-      <span class="chip active" data-ciudad="" onclick="setFiltroEmpCiudad(this,'')">Todas</span>
-      ${ciudades.map(c=>`<span class="chip" data-ciudad="${c}" onclick="setFiltroEmpCiudad(this,'${c}')">${c}</span>`).join('')}
-    </div>
-    <div class="filter-chips" style="margin-left:auto">
-      <span style="font-size:0.72rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.1em">Evals:</span>
-      <span class="chip active" data-evals="" onclick="setFiltroEmpEvals(this,'')">Todas</span>
-      <span class="chip" data-evals="con" onclick="setFiltroEmpEvals(this,'con')">Con evaluaciones</span>
-      <span class="chip" data-evals="sin" onclick="setFiltroEmpEvals(this,'sin')">Sin evaluaciones</span>
-    </div>
-  </div>
-
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
-    <div id="emp-count" class="results-count">${data.length} empresa(s)</div>
+  let h = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+    <div style="font-size:0.92rem;color:var(--muted)">${data.length} empresa(s) registrada(s)</div>
     <div style="display:flex;gap:8px">
       <button class="btn btn-yellow btn-sm" onclick="exportarEmpresas()">⬇ Exportar lista</button>
       <button class="btn btn-primary btn-sm" onclick="showTab('nueva-empresa')">+ Nueva empresa</button>
     </div>
   </div>
   <div class="card" style="padding:0;overflow:hidden">
-    <table class="data-table" id="emp-table">
+    <table class="data-table">
       <thead><tr>
         <th>Empresa</th>
         <th>RUC</th>
@@ -448,7 +406,7 @@ async function renderTabEmpresas(){
         <th>📊 Link evaluación</th>
         <th>Acciones</th>
       </tr></thead>
-      <tbody id="emp-tbody">`;
+      <tbody>`;
 
   data.forEach(emp => {
     const linkEval   = `${EVAL_BASE_URL}?empresa=${emp.token_acceso}`;
@@ -456,23 +414,21 @@ async function renderTabEmpresas(){
     const evalCount  = proms.length;
     const prom       = evalCount ? proms.reduce((a,b)=>a+b,0)/proms.length : null;
     const promInfo   = prom !== null ? nivelInfo(prom) : null;
+
     const cntA = proms.filter(p=>p>=7.9).length;
     const cntC = proms.filter(p=>p>=5.0&&p<7.9).length;
     const cntF = proms.filter(p=>p<5.0).length;
+
     const rankingHtml = evalCount === 0
       ? `<span style="color:var(--muted);font-size:0.8rem">—</span>`
       : `<div style="display:flex;gap:4px;justify-content:center;cursor:pointer"
              onclick="verRankingEmpresa('${emp.id}','${emp.nombre.replace(/'/g,"\\'")}')">
-           ${cntA>0?`<span class="badge badge-green" title="Sobresaliente">A·${cntA}</span>`:''}
-           ${cntC>0?`<span class="badge badge-amber" title="Aprobado">C·${cntC}</span>`:''}
-           ${cntF>0?`<span class="badge badge-red" title="Insuficiente">F·${cntF}</span>`:''}
+           ${cntA>0?`<span class="badge badge-green" title="Sobresaliente (7.9–10)">A·${cntA}</span>`:''}
+           ${cntC>0?`<span class="badge badge-amber" title="Aprobado (5.0–7.8)">C·${cntC}</span>`:''}
+           ${cntF>0?`<span class="badge badge-red"   title="Insuficiente (0–4.9)">F·${cntF}</span>`:''}
          </div>`;
 
-    h += `<tr data-nombre="${(emp.nombre||'').toLowerCase()}"
-              data-ruc="${(emp.ruc||'').toLowerCase()}"
-              data-responsable="${(emp.responsable||'').toLowerCase()}"
-              data-ciudad="${(emp.ciudad||'').toLowerCase()}"
-              data-evals="${evalCount>0?'con':'sin'}">
+    h += `<tr>
       <td>
         <div style="font-weight:600">${emp.nombre}</div>
         <div style="font-size:0.78rem;color:var(--muted)">${emp.sector||''}</div>
@@ -527,38 +483,6 @@ async function renderTabEmpresas(){
   c.innerHTML = h;
 }
 
-let _empFiltrosCiudad = '';
-let _empFiltrosEvals = '';
-
-function setFiltroEmpCiudad(el, val){
-  _empFiltrosCiudad = val;
-  document.querySelectorAll('[data-ciudad].chip').forEach(c=>c.classList.toggle('active', c.dataset.ciudad===val));
-  filtrarEmpresas();
-}
-function setFiltroEmpEvals(el, val){
-  _empFiltrosEvals = val;
-  document.querySelectorAll('[data-evals].chip').forEach(c=>c.classList.toggle('active', c.dataset.evals===val));
-  filtrarEmpresas();
-}
-function filtrarEmpresas(){
-  const q = (document.getElementById('emp-search')?.value||'').toLowerCase().trim();
-  const rows = document.querySelectorAll('#emp-tbody tr');
-  let visible = 0;
-  rows.forEach(row => {
-    const matchSearch = !q ||
-      (row.dataset.nombre||'').includes(q) ||
-      (row.dataset.ruc||'').includes(q) ||
-      (row.dataset.responsable||'').includes(q);
-    const matchCiudad = !_empFiltrosCiudad || (row.dataset.ciudad||'').includes(_empFiltrosCiudad.toLowerCase());
-    const matchEvals  = !_empFiltrosEvals || row.dataset.evals === _empFiltrosEvals;
-    const show = matchSearch && matchCiudad && matchEvals;
-    row.style.display = show ? '' : 'none';
-    if(show) visible++;
-  });
-  const countEl = document.getElementById('emp-count');
-  if(countEl) countEl.textContent = visible + ' empresa(s)';
-}
-
 /* ─── RANKING POR EMPRESA (modal) ─── */
 async function verRankingEmpresa(empId, empNombre){
   const modal = document.getElementById('modal-eval');
@@ -567,6 +491,9 @@ async function verRankingEmpresa(empId, empNombre){
   modal.style.display = 'flex';
   document.getElementById('modal-eval-title').textContent = empNombre + ' · Ranking de empleados';
   document.getElementById('modal-eval-sub').textContent   = 'Ordenados por promedio, de mayor a menor';
+  // Footer limpio para el ranking — los PDFs están en cada fila de detalle
+  document.getElementById('modal-eval-actions').innerHTML =
+    '<button class="btn btn-outline" onclick="document.getElementById(\'modal-eval\').style.display=\'none\'">Cerrar</button>';
 
   const {data} = await db.from('evaluaciones')
     .select('id, nombre_empleado, nombre_evaluador, promedio, cargos(nombre)')
@@ -675,35 +602,9 @@ async function renderTabEvaluaciones(filtroEmpresaId=null, filtroNombre=null){
     return;
   }
 
-  // Opciones únicas para filtros
-  const empresasUnicas = [...new Set(data.map(e=>e.empresas?.nombre||'').filter(Boolean))].sort();
-  const nivelesOpts = [{v:'',l:'Todos'},{v:'A',l:'A · Sobresaliente'},{v:'C',l:'C · Aprobado'},{v:'F',l:'F · Insuficiente'}];
-
-  let h = `
-  <!-- BUSCADOR Y FILTROS EVALUACIONES -->
-  <div class="search-bar">
-    <div class="search-input-wrap">
-      <span class="si">🔍</span>
-      <input type="text" id="ev-search" placeholder="Buscar por empleado, evaluador, cargo, empresa…"
-        style="border-radius:999px;" oninput="filtrarEvaluaciones()"/>
-    </div>
-    ${!filtroEmpresaId ? `
-    <div>
-      <select id="ev-filtro-empresa" onchange="filtrarEvaluaciones()"
-        style="width:auto;min-width:160px;padding:7px 12px;border-radius:999px;font-size:0.82rem">
-        <option value="">Todas las empresas</option>
-        ${empresasUnicas.map(e=>`<option value="${e.toLowerCase()}">${e}</option>`).join('')}
-      </select>
-    </div>` : ''}
-    <div class="filter-chips">
-      <span style="font-size:0.72rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.1em">Nivel:</span>
-      ${nivelesOpts.map(o=>`<span class="chip ${o.v===''?'active':''}" data-nivel="${o.v}" onclick="setFiltroEvNivel(this,'${o.v}')">${o.l}</span>`).join('')}
-    </div>
-  </div>
-
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
-    <div id="ev-count" class="results-count">
-      ${filtroNombre?`Evaluaciones de <strong>${filtroNombre}</strong>`:data.length+' evaluación(es)'}
+  let h = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+    <div style="font-size:0.92rem;color:var(--muted)">
+      ${filtroNombre?`Evaluaciones de <strong>${filtroNombre}</strong>`:data.length+' evaluación(es) total(es)'}
     </div>
     <div style="display:flex;gap:8px">
       ${filtroNombre?'<button class="btn btn-outline btn-sm" onclick="showTab(\'evaluaciones\')">← Ver todas</button>':''}
@@ -711,7 +612,7 @@ async function renderTabEvaluaciones(filtroEmpresaId=null, filtroNombre=null){
     </div>
   </div>
   <div class="card" style="padding:0;overflow:hidden">
-    <table class="data-table" id="ev-table">
+    <table class="data-table">
       <thead><tr>
         <th>Fecha</th>
         <th>Empresa</th>
@@ -722,18 +623,13 @@ async function renderTabEvaluaciones(filtroEmpresaId=null, filtroNombre=null){
         <th style="text-align:center">Nivel</th>
         <th>Acciones</th>
       </tr></thead>
-      <tbody id="ev-tbody">`;
+      <tbody>`;
 
   data.forEach(ev => {
     const fecha = new Date(ev.created_at).toLocaleDateString('es-EC',{day:'2-digit',month:'short',year:'numeric'});
     const p     = parseFloat(ev.promedio)||0;
     const n     = nivelInfo(p);
-    h += `<tr
-      data-empleado="${(ev.nombre_empleado||'').toLowerCase()}"
-      data-evaluador="${(ev.nombre_evaluador||'').toLowerCase()}"
-      data-cargo="${(ev.cargos?.nombre||'').toLowerCase()}"
-      data-empresa="${(ev.empresas?.nombre||'').toLowerCase()}"
-      data-nivel="${n.letra}">
+    h += `<tr>
       <td style="font-size:0.8rem;color:var(--muted)">${fecha}</td>
       <td style="font-size:0.86rem">${ev.empresas?.nombre||'—'}</td>
       <td style="font-size:0.84rem">${ev.cargos?.nombre||'—'}</td>
@@ -756,35 +652,6 @@ async function renderTabEvaluaciones(filtroEmpresaId=null, filtroNombre=null){
 
   h += '</tbody></table></div>';
   c.innerHTML = h;
-}
-
-let _evFiltroNivel = '';
-
-function setFiltroEvNivel(el, val){
-  _evFiltroNivel = val;
-  document.querySelectorAll('[data-nivel].chip').forEach(c=>c.classList.toggle('active', c.dataset.nivel===val));
-  filtrarEvaluaciones();
-}
-
-function filtrarEvaluaciones(){
-  const q = (document.getElementById('ev-search')?.value||'').toLowerCase().trim();
-  const empresa = (document.getElementById('ev-filtro-empresa')?.value||'').toLowerCase();
-  const rows = document.querySelectorAll('#ev-tbody tr');
-  let visible = 0;
-  rows.forEach(row => {
-    const matchSearch = !q ||
-      (row.dataset.empleado||'').includes(q) ||
-      (row.dataset.evaluador||'').includes(q) ||
-      (row.dataset.cargo||'').includes(q) ||
-      (row.dataset.empresa||'').includes(q);
-    const matchEmpresa = !empresa || (row.dataset.empresa||'').includes(empresa);
-    const matchNivel   = !_evFiltroNivel || row.dataset.nivel === _evFiltroNivel;
-    const show = matchSearch && matchEmpresa && matchNivel;
-    row.style.display = show ? '' : 'none';
-    if(show) visible++;
-  });
-  const countEl = document.getElementById('ev-count');
-  if(countEl) countEl.innerHTML = visible + ' evaluación(es)';
 }
 
 function verEvaluaciones(empId, empNombre){
