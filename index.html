@@ -394,6 +394,10 @@ async function renderTabEmpresas(){
                   onclick="verEvaluaciones('${emp.id}','${emp.nombre.replace(/'/g,"\\'")}')">
             Ver evaluaciones
           </button>
+          <button class="btn btn-yellow btn-xs"
+                  onclick="generarInformeTabular('${emp.id}','${emp.nombre.replace(/'/g,"\\'")}')">
+            📊 Informe general
+          </button>
           <button class="btn btn-danger btn-xs"
                   onclick="eliminarEmpresa('${emp.id}','${emp.nombre.replace(/'/g,"\\'")}')">
             Eliminar
@@ -467,6 +471,14 @@ async function verRankingEmpresa(empId, empNombre){
   data.forEach((ev, i) => {
     const p = parseFloat(ev.promedio)||0;
     const n = nivelInfo(p);
+    const esSobresaliente = p >= 7.9;
+    const esInsuficiente  = p < 5.0 && p > 0;
+    const planBtn = (esSobresaliente || esInsuficiente)
+      ? `<button class="btn btn-xs ${esSobresaliente?'btn-yellow':'btn-danger'}" style="margin-top:4px"
+                 onclick="generarPlanMejoramiento('${ev.id}','${(ev.nombre_empleado||'').replace(/'/g,"\\'")}',${esSobresaliente})">
+           ${esSobresaliente ? '⭐ Plan desarrollo' : '📋 Plan mejora'}
+         </button>`
+      : '';
     h += `<tr>
       <td style="text-align:center;font-size:0.82rem;color:var(--muted);font-weight:600">${i+1}</td>
       <td>
@@ -486,7 +498,10 @@ async function verRankingEmpresa(empId, empNombre){
         <span class="badge ${n.cls}">${n.letra} · ${n.label}</span>
       </td>
       <td>
-        <button class="btn btn-outline btn-xs" onclick="verDetalleEval('${ev.id}')">Ver detalle</button>
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <button class="btn btn-outline btn-xs" onclick="verDetalleEval('${ev.id}')">Ver detalle</button>
+          ${planBtn}
+        </div>
       </td>
     </tr>`;
   });
@@ -977,6 +992,304 @@ async function exportarEmpresas(){
     e.responsable, e.cargo_responsable||'', e.email_contacto||'',
     e.token_acceso, new Date(e.created_at).toLocaleDateString('es-EC')
   ]));
+  const WB = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(WB, XLSX.utils.aoa_to_sheet(rows), 'Empresas');
+  XLSX.writeFile(WB, 'SISDEC_Empresas.xlsx');
+}
+
+async function exportarEvaluaciones(filtroEmpresaId=null){
+  let query = db.from('evaluaciones')
+    .select('*, empresas(nombre), cargos(nombre)')
+    .order('created_at',{ascending:false});
+  if(filtroEmpresaId) query = query.eq('empresa_id', filtroEmpresaId);
+  const {data} = await query;
+  if(!data?.length){ alert('No hay evaluaciones.'); return; }
+  const rows = [['Fecha','Empresa','Cargo','Empleado','Evaluador','Promedio','Nivel']];
+  data.forEach(e=>{
+    const p = parseFloat(e.promedio)||0;
+    const n = nivelInfo(p);
+    rows.push([
+      new Date(e.created_at).toLocaleDateString('es-EC'),
+      e.empresas?.nombre||'', e.cargos?.nombre||'',
+      e.nombre_empleado, e.nombre_evaluador||'',
+      p.toFixed(2), `${n.letra} - ${n.label}`
+    ]);
+  });
+  const WB = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(WB, XLSX.utils.aoa_to_sheet(rows), 'Evaluaciones');
+  XLSX.writeFile(WB, 'SISDEC_Evaluaciones.xlsx');
+}
+
+/* ─── INFORME DE TABULACIÓN GENERAL ─── */
+async function generarInformeTabular(empId, empNombre){
+  const {data: evals} = await db.from('evaluaciones')
+    .select('nombre_empleado, nombre_evaluador, promedio, cargos(nombre)')
+    .eq('empresa_id', empId)
+    .order('created_at', {ascending:true});
+
+  if(!evals?.length){ alert('Esta empresa no tiene evaluaciones aún.'); return; }
+
+  const {jsPDF} = window.jspdf;
+  const doc = new jsPDF({unit:'mm', format:'a4'});
+  const W=210, mg=14;
+  const hoy = new Date().toLocaleDateString('es-EC',{day:'2-digit',month:'2-digit',year:'numeric'});
+
+  // ── Cabecera ──
+  // Logo (base64 ya cargado en el DOM, reutilizamos el src del login)
+  const logoEl = document.querySelector('.login-logo img') || document.querySelector('.logo-wrap img');
+  if(logoEl) doc.addImage(logoEl.src, 'JPEG', mg, 8, 22, 22);
+
+  doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.setTextColor(26,31,42);
+  doc.text('INFORME TABULACIÓN GENERAL EVALUACIÓN DESEMPEÑO', W/2, 16, {align:'center'});
+  doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(107,117,133);
+  doc.text(empNombre, W/2, 22, {align:'center'});
+
+  // Versión / Fecha
+  doc.setFillColor(245,243,238);
+  doc.roundedRect(W-mg-36, 8, 36, 16, 2, 2, 'F');
+  doc.setFont('helvetica','bold'); doc.setFontSize(7); doc.setTextColor(45,52,68);
+  doc.text('Versión: 01', W-mg-18, 14, {align:'center'});
+  doc.text(hoy, W-mg-18, 20, {align:'center'});
+
+  // Línea separadora
+  doc.setDrawColor(26,31,42); doc.setLineWidth(0.6);
+  doc.line(mg, 32, W-mg, 32);
+  let y = 38;
+
+  // ── Cabecera de tabla ──
+  const cols = [
+    {label:'No.',          w:10, align:'center'},
+    {label:'NOMBRE',       w:42, align:'left'},
+    {label:'CARGO',        w:38, align:'left'},
+    {label:'AREA',         w:28, align:'left'},
+    {label:'AUTOEVALUACIÓN', w:24, align:'center'},
+    {label:'SUPERIOR',     w:20, align:'center'},
+    {label:'PROMEDIO',     w:20, align:'center'},
+  ];
+  const rowH = 7;
+
+  // Fondo cabecera tabla
+  doc.setFillColor(26,31,42);
+  doc.rect(mg, y, W-2*mg, rowH, 'F');
+  doc.setFont('helvetica','bold'); doc.setFontSize(6.5); doc.setTextColor(255,255,255);
+  let cx = mg;
+  cols.forEach(col => {
+    const tx = col.align==='center' ? cx+col.w/2 : cx+2;
+    doc.text(col.label, tx, y+4.5, {align: col.align==='center'?'center':'left'});
+    cx += col.w;
+  });
+  y += rowH;
+
+  // ── Filas de datos ──
+  evals.forEach((ev, idx) => {
+    if(y > 265){ doc.addPage(); y = 20; }
+    const p = parseFloat(ev.promedio)||0;
+    const bg = idx%2===0 ? [255,255,255] : [248,247,244];
+    doc.setFillColor(...bg);
+    doc.rect(mg, y, W-2*mg, rowH, 'F');
+    doc.setDrawColor(220,218,215); doc.setLineWidth(0.15);
+    doc.rect(mg, y, W-2*mg, rowH);
+
+    // líneas verticales
+    let lx = mg;
+    cols.forEach(col => { lx+=col.w; doc.line(lx, y, lx, y+rowH); });
+
+    const vals = [
+      String(idx+1),
+      ev.nombre_empleado||'',
+      ev.cargos?.nombre||'—',
+      '—',
+      '—',
+      p>0 ? p.toFixed(1) : '0',
+      p>0 ? p.toFixed(1) : '0',
+    ];
+
+    doc.setFont('helvetica','normal'); doc.setFontSize(7.5);
+    const n = nivelInfo(p);
+    cx = mg;
+    cols.forEach((col, ci) => {
+      // colorear promedio
+      if(ci===6 && p>0){
+        const rgb = p>=7.9?[22,163,74]:p>=5?[180,120,0]:[220,38,38];
+        doc.setFont('helvetica','bold'); doc.setTextColor(...rgb);
+      } else {
+        doc.setFont('helvetica','normal'); doc.setTextColor(26,31,42);
+      }
+      const tx = col.align==='center' ? cx+col.w/2 : cx+2;
+      const txt = doc.splitTextToSize(vals[ci], col.w-4);
+      doc.text(txt[0]||'', tx, y+4.5, {align: col.align==='center'?'center':'left'});
+      cx += col.w;
+    });
+    y += rowH;
+  });
+
+  // ── Footer ──
+  y += 6;
+  doc.setDrawColor(242,201,76); doc.setLineWidth(0.5); doc.line(mg,y,W-mg,y); y+=4;
+  doc.setFont('helvetica','normal'); doc.setFontSize(6.5); doc.setTextColor(150,158,170);
+  doc.text('SISDEC · Sistema de Evaluación de Desempeño · '+hoy, W/2, y, {align:'center'});
+
+  doc.save('Informe_Tabulacion_'+empNombre.replace(/ /g,'_')+'.pdf');
+}
+
+/* ─── PLAN INDIVIDUAL DE MEJORAMIENTO / DESARROLLO ─── */
+async function generarPlanMejoramiento(evalId, empleadoNombre, esSobresaliente){
+  const {data: ev} = await db.from('evaluaciones')
+    .select('*, empresas(nombre), cargos(nombre)')
+    .eq('id', evalId)
+    .single();
+  if(!ev){ alert('No se encontró la evaluación.'); return; }
+
+  const {jsPDF} = window.jspdf;
+  const doc = new jsPDF({unit:'mm', format:'a4'});
+  const W=210, mg=14;
+  const hoy = new Date().toLocaleDateString('es-EC',{day:'2-digit',month:'2-digit',year:'numeric'});
+  const p = parseFloat(ev.promedio)||0;
+  const titulo = esSobresaliente
+    ? 'PLAN INDIVIDUAL DE DESARROLLO Y RECONOCIMIENTO'
+    : 'PLAN INDIVIDUAL DE MEJORAMIENTO DEL DESEMPEÑO';
+
+  // ── Cabecera ──
+  const logoEl = document.querySelector('.login-logo img') || document.querySelector('.logo-wrap img');
+
+  // Marco principal
+  doc.setDrawColor(26,31,42); doc.setLineWidth(0.6);
+  doc.rect(mg, 10, W-2*mg-36, 22);
+
+  if(logoEl) doc.addImage(logoEl.src,'JPEG', mg+2, 12, 18, 18);
+
+  doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(26,31,42);
+  doc.text(titulo, W/2-18, 23, {align:'center'});
+
+  // Caja versión
+  doc.rect(W-mg-34, 10, 34, 22);
+  doc.setFont('helvetica','normal'); doc.setFontSize(7); doc.setTextColor(107,117,133);
+  doc.text('Versión: 01', W-mg-17, 18, {align:'center'});
+  doc.text(hoy, W-mg-17, 24, {align:'center'});
+  doc.text(ev.empresas?.nombre||'', W-mg-17, 30, {align:'center'});
+
+  let y = 38;
+
+  // ── Sección 1: DATOS GENERALES ──
+  const secH = 7;
+  doc.setFillColor(220,218,215);
+  doc.rect(mg, y, W-2*mg, secH, 'F');
+  doc.setFont('helvetica','bold'); doc.setFontSize(8); doc.setTextColor(26,31,42);
+  doc.text('1.    DATOS GENERALES:', mg+4, y+5);
+  y += secH;
+
+  function celdaDatos(etiq, valor, xStart, ancho, yPos, h){
+    doc.setDrawColor(180,178,175); doc.setLineWidth(0.2);
+    doc.rect(xStart, yPos, ancho, h);
+    doc.setFont('helvetica','bold'); doc.setFontSize(6.5); doc.setTextColor(45,52,68);
+    doc.text(etiq, xStart+3, yPos+4);
+    doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(26,31,42);
+    doc.text(valor||'', xStart+3, yPos+10);
+  }
+
+  const cw = (W-2*mg)/3;
+  const dh = 14;
+  celdaDatos('NOMBRE DEL EVALUADO:', ev.nombre_empleado||'', mg, cw, y, dh);
+  celdaDatos('CARGO DEL EVALUADO:', ev.cargos?.nombre||'', mg+cw, cw, y, dh);
+  celdaDatos('FECHA DE EVALUACION:', hoy, mg+cw*2, cw, y, dh);
+  y += dh;
+  celdaDatos('NOMBRE DEL EVALUADOR:', ev.nombre_evaluador||'', mg, cw, y, dh);
+  celdaDatos('CARGO EVALUADOR:', '', mg+cw, cw, y, dh);
+  const rgb = p>=7.9?[22,163,74]:p>=5?[180,120,0]:[220,38,38];
+  celdaDatos('CALIFICACION DEL EVALUADO:', '', mg+cw*2, cw, y, dh);
+  // Calificación con color
+  doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(...rgb);
+  doc.text(p.toFixed(1)+'/10', mg+cw*2+3, y+11);
+  y += dh + 6;
+
+  // ── Sección 2 ──
+  const sec2Label = esSobresaliente
+    ? '2.    FORTALEZAS Y LOGROS DESTACADOS'
+    : '2.    ANALISIS DE CAUSA DEL MAL DESEMPEÑO';
+  doc.setFillColor(220,218,215);
+  doc.rect(mg, y, W-2*mg, secH, 'F');
+  doc.setFont('helvetica','bold'); doc.setFontSize(8); doc.setTextColor(26,31,42);
+  doc.text(sec2Label, mg+4, y+5);
+  y += secH;
+  doc.setDrawColor(180,178,175); doc.setLineWidth(0.2);
+  doc.rect(mg, y, W-2*mg, 40);
+  y += 40 + 6;
+
+  // ── Sección 3 ──
+  const sec3Label = esSobresaliente
+    ? '3.    PLAN DE ACCION DE DESARROLLO Y RECONOCIMIENTO'
+    : '3.    PLAN DE ACCION DE MEJORAMIENTO DE DESEMPEÑO';
+  doc.setFillColor(220,218,215);
+  doc.rect(mg, y, W-2*mg, secH, 'F');
+  doc.setFont('helvetica','bold'); doc.setFontSize(8); doc.setTextColor(26,31,42);
+  doc.text(sec3Label, mg+4, y+5);
+  y += secH;
+
+  // Cabecera tabla plan
+  const colsP = [{label:'ACCION',w:W-2*mg-56},{label:'FECHA',w:30},{label:'RESPONSABLE',w:26}];
+  doc.setFillColor(245,243,238);
+  doc.rect(mg, y, W-2*mg, 7, 'F');
+  doc.setDrawColor(180,178,175); doc.setLineWidth(0.2);
+  doc.rect(mg, y, W-2*mg, 7);
+  doc.setFont('helvetica','bold'); doc.setFontSize(7); doc.setTextColor(26,31,42);
+  let cx2 = mg;
+  colsP.forEach(col => {
+    doc.text(col.label, cx2+3, y+5);
+    cx2 += col.w;
+    doc.line(cx2, y, cx2, y+7);
+  });
+  y += 7;
+
+  for(let i=0; i<9; i++){
+    if(y>265){ doc.addPage(); y=20; }
+    doc.setFillColor(255,255,255);
+    doc.rect(mg, y, W-2*mg, 8, 'F');
+    doc.setDrawColor(200,198,195); doc.setLineWidth(0.15);
+    doc.rect(mg, y, W-2*mg, 8);
+    // bullet
+    doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(26,31,42);
+    doc.text('•', mg+3, y+5.5);
+    // líneas verticales
+    cx2 = mg+colsP[0].w;
+    doc.line(cx2, y, cx2, y+8);
+    cx2 += colsP[1].w;
+    doc.line(cx2, y, cx2, y+8);
+    y += 8;
+  }
+  y += 8;
+
+  // ── Firmas ──
+  const fw = (W-2*mg)/3;
+  const fh = 20;
+  ['FIRMA EVALUADO:', 'FIRMA EVALUADOR', 'FECHA:'].forEach((lbl, fi) => {
+    const fx = mg + fw*fi;
+    doc.setDrawColor(180,178,175); doc.setLineWidth(0.2);
+    doc.rect(fx, y, fw, fh);
+    doc.setFont('helvetica','bold'); doc.setFontSize(7); doc.setTextColor(45,52,68);
+    doc.text(lbl, fx+3, y+5);
+    if(fi===2){ // Fecha, poner la actual
+      doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(26,31,42);
+      doc.text(hoy, fx+3, y+13);
+    }
+  });
+
+  // ── Footer ──
+  y += fh + 6;
+  doc.setDrawColor(242,201,76); doc.setLineWidth(0.5); doc.line(mg,y,W-mg,y); y+=4;
+  doc.setFont('helvetica','normal'); doc.setFontSize(6.5); doc.setTextColor(150,158,170);
+  doc.text('SISDEC · Sistema de Evaluación de Desempeño · '+hoy, W/2, y, {align:'center'});
+
+  const safeName = (ev.nombre_empleado||'empleado').replace(/ /g,'_');
+  doc.save((esSobresaliente?'Plan_Desarrollo_':'Plan_Mejora_')+safeName+'.pdf');
+}
+
+/* ─── CERRAR MODAL AL CLICK FUERA ─── */
+document.getElementById('modal-eval').addEventListener('click', function(e){
+  if(e.target === this) this.style.display = 'none';
+});
+</script>
+</body>
+</html>));
   const WB = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(WB, XLSX.utils.aoa_to_sheet(rows), 'Empresas');
   XLSX.writeFile(WB, 'SISDEC_Empresas.xlsx');
