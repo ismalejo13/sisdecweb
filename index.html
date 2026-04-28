@@ -1214,6 +1214,8 @@ async function generarPlanMejoramiento(evalId, empleadoNombre, esSobresaliente){
   _planEsSobresaliente = esSobresaliente;
   _planData = null;
 
+  // Cerrar el modal de ranking si está abierto
+  document.getElementById('modal-eval').style.display = 'none';
   const modal = document.getElementById('modal-plan');
   modal.style.display = 'flex';
 
