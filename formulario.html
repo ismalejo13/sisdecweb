@@ -653,7 +653,7 @@ async function guardarCargo() {
     localStorage.setItem(blockKey, '1');
 
     // Mostrar pantalla de gracias
-    mostrarGracias(nombre, cargo);
+    mostrarGracias(nombre, cargo, cargoNuevo.id);
 
   } catch(e){
     msgEl.innerHTML = '<span style="color:var(--red);font-size:0.85rem">⚠ Error: '+e.message+'</span>';
@@ -661,19 +661,48 @@ async function guardarCargo() {
 }
 
 // ── PANTALLA DE GRACIAS ───────────────────────────────────
-function mostrarGracias(nombre, cargo) {
+function mostrarGracias(nombre, cargo, cargoId) {
   const root = document.getElementById('app-root');
+  const params = new URLSearchParams(window.location.search);
+  const token = params.get('empresa') || params.get('e') || '';
+  const autoLink = window.location.origin
+    + window.location.pathname.replace('formulario.html','autoevaluacion.html')
+    + '?empresa=' + token
+    + '&nombre=' + encodeURIComponent(nombre)
+    + '&cargo_id=' + encodeURIComponent(cargoId);
+
   root.innerHTML = `
     <div class="gracias-screen">
       <div class="gracias-icon">✅</div>
       <h2 class="gracias-title">¡Gracias por enviar tu formulario!</h2>
       <p class="gracias-sub">
-        <strong>${nombre}</strong>, tu información para el cargo de <strong>${cargo}</strong> 
-        ha sido registrada correctamente.<br/><br/>
-        Puedes cerrar esta ventana.
+        <strong>${nombre}</strong>, tu información para el cargo de <strong>${cargo}</strong>
+        ha sido registrada correctamente.
       </p>
-      <div style="padding:14px 24px;background:var(--y-soft);border:1px solid var(--y-border);
-        border-radius:12px;font-size:0.85rem;color:var(--dark2);max-width:360px;">
+
+      <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:16px;
+        padding:22px 26px;max-width:420px;width:100%;text-align:left;">
+        <div style="font-size:1rem;font-weight:700;color:#15803d;margin-bottom:8px;">
+          📝 ¿Listo para tu autoevaluación?
+        </div>
+        <p style="font-size:0.88rem;color:#166534;margin-bottom:16px;line-height:1.55;">
+          Ahora puedes evaluar tu propio desempeño. Haz clic en el botón para comenzar — 
+          tu cargo ya estará preseleccionado.
+        </p>
+        <a href="${autoLink}"
+          style="display:inline-flex;align-items:center;gap:8px;padding:12px 22px;
+          background:#16a34a;color:#fff;border-radius:11px;font-weight:700;font-size:0.9rem;
+          text-decoration:none;font-family:'DM Sans',sans-serif;transition:opacity 0.2s;"
+          onmouseover="this.style.opacity='0.85'" onmouseout="this.style.opacity='1'">
+          ✅ Iniciar autoevaluación →
+        </a>
+        <div style="margin-top:10px;font-size:0.75rem;color:#4ade80;word-break:break-all">
+          ${autoLink}
+        </div>
+      </div>
+
+      <div style="padding:12px 20px;background:var(--y-soft);border:1px solid var(--y-border);
+        border-radius:12px;font-size:0.83rem;color:var(--dark2);max-width:360px;margin-top:4px;">
         📋 Tu respuesta ha sido guardada en el sistema SISDEC.
       </div>
     </div>

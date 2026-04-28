@@ -1178,10 +1178,37 @@ async function generarInformeTabular(empId, empNombre){
   });
   y += rowH;
 
+  // ── Agrupar por empleado: unir autoevaluación + evaluación superior ──
+  const grupos = {};
+  evals.forEach(ev => {
+    // Clave única: nombre + cargo
+    const key = (ev.nombre_empleado||'').trim().toLowerCase() + '||' + (ev.cargos?.nombre||'').trim().toLowerCase();
+    if(!grupos[key]){
+      grupos[key] = { ev, promedio: null, pAuto: null };
+    }
+    const p    = parseFloat(ev.promedio)    || 0;
+    const pAut = parseFloat(ev.promedio_auto) || 0;
+    // Una fila de autoevaluación tiene promedio_auto pero no promedio
+    // Una fila de superior tiene promedio pero no promedio_auto
+    if(pAut > 0) grupos[key].pAuto   = pAut;
+    if(p    > 0) grupos[key].promedio = p;
+    // Conservar el ev más completo para datos del cargo
+    if(p > 0) grupos[key].ev = ev;
+  });
+
+  const filas = Object.values(grupos);
+
   // ── Filas de datos ──
-  evals.forEach((ev, idx) => {
+  filas.forEach((g, idx) => {
     if(y > 265){ doc.addPage(); y = 20; }
-    const p = parseFloat(ev.promedio)||0;
+    const ev    = g.ev;
+    const p     = g.promedio || 0;
+    const pAuto = g.pAuto    || 0;
+    // Promedio final: si ambos existen → media; si solo uno → ese valor
+    const pFinal = (p > 0 && pAuto > 0)
+      ? (p + pAuto) / 2
+      : (p > 0 ? p : pAuto);
+
     const bg = idx%2===0 ? [255,255,255] : [248,247,244];
     doc.setFillColor(...bg);
     doc.rect(mg, y, W-2*mg, rowH, 'F');
@@ -1192,24 +1219,21 @@ async function generarInformeTabular(empId, empNombre){
     let lx = mg;
     cols.forEach(col => { lx+=col.w; doc.line(lx, y, lx, y+rowH); });
 
-    const pAuto = parseFloat(ev.promedio_auto)||0;
     const vals = [
       String(idx+1),
       ev.nombre_empleado||'',
       ev.cargos?.nombre||'—',
       getDpto(ev.cargos),
-      pAuto>0 ? pAuto.toFixed(1) : '—',
-      p>0 ? p.toFixed(1) : '—',
-      p>0 ? p.toFixed(1) : '—',
+      pAuto > 0 ? pAuto.toFixed(1) : '—',
+      p     > 0 ? p.toFixed(1)     : '—',
+      pFinal > 0 ? pFinal.toFixed(1) : '—',
     ];
 
     doc.setFont('helvetica','normal'); doc.setFontSize(7.5);
-    const n = nivelInfo(p);
     cx = mg;
     cols.forEach((col, ci) => {
-      // colorear promedio
-      if(ci===6 && p>0){
-        const rgb = p>=7.9?[22,163,74]:p>=5?[180,120,0]:[220,38,38];
+      if(ci===6 && pFinal>0){
+        const rgb = pFinal>=7.9?[22,163,74]:pFinal>=5?[180,120,0]:[220,38,38];
         doc.setFont('helvetica','bold'); doc.setTextColor(...rgb);
       } else {
         doc.setFont('helvetica','normal'); doc.setTextColor(26,31,42);

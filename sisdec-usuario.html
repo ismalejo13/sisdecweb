@@ -257,13 +257,24 @@ async function init(){
 }
 
 // ── CARGAR CARGOS DESDE BD ────────────────────────────────
+let cargoEmpleadoMap = {};
+
 async function cargarCargos(){
-  // Trae cargos globales (es_global=true) + cargos propios de esta empresa
-  const {data, error} = await db.from('cargos')
-    .select('*')
-    .or(`es_global.eq.true,empresa_id.eq.${empresa.id}`)
-    .order('nombre');
-  if(!error && data) cargosDisponibles = data;
+  const [cargosRes, aoRes] = await Promise.all([
+    db.from('cargos')
+      .select('*')
+      .or(`es_global.eq.true,empresa_id.eq.${empresa.id}`)
+      .order('nombre'),
+    db.from('analisis_ocupacional')
+      .select('cargo_id, nombre_empleado')
+      .eq('empresa_id', empresa.id)
+  ]);
+  if(!cargosRes.error && cargosRes.data) cargosDisponibles = cargosRes.data;
+  cargoEmpleadoMap = {};
+  (aoRes.data||[]).forEach(r => {
+    if(r.cargo_id && r.nombre_empleado)
+      cargoEmpleadoMap[r.cargo_id] = r.nombre_empleado;
+  });
 }
 
 function showError(titulo, msg){
@@ -298,13 +309,18 @@ function renderStep0(){
   const globales = cargosDisponibles.filter(c => c.es_global);
   const propios  = cargosDisponibles.filter(c => !c.es_global && c.empresa_id === empresa.id);
 
+  function cargoLabel(c){
+    const emp = cargoEmpleadoMap[c.id];
+    return emp ? `${c.nombre} · ${emp}` : c.nombre;
+  }
+
   let optsGlobales = globales.map(c =>
     `<option value="${c.id}">${c.nombre}</option>`
   ).join('');
 
   let optsPropios = propios.length
     ? `<optgroup label="— Cargos de ${empresa.nombre} —">${
-        propios.map(c=>`<option value="${c.id}">${c.nombre}</option>`).join('')
+        propios.map(c=>`<option value="${c.id}">${cargoLabel(c)}</option>`).join('')
       }</optgroup>`
     : '';
 
@@ -318,6 +334,7 @@ function renderStep0(){
             padding:10px 14px;background:rgba(0,0,0,0.02);border:1px solid var(--border);border-radius:10px;">
             <div>
               <span style="font-size:0.9rem;font-weight:500">${c.nombre}</span>
+              ${cargoEmpleadoMap[c.id]?`<span style="font-size:0.82rem;color:var(--muted);font-weight:600;margin-left:6px">· ${cargoEmpleadoMap[c.id]}</span>`:''}
               ${c.departamento?`<span style="font-size:0.78rem;color:var(--muted);margin-left:8px">${c.departamento}</span>`:''}
               ${c.calificador?`<span style="font-size:0.78rem;color:var(--muted);margin-left:8px">· ${c.calificador}</span>`:''}
             </div>
