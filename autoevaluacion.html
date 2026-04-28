@@ -584,7 +584,13 @@ function renderStep3(){
   let h=stepsHTML(3);
   h+=empBadge();
   h+=`<div class="card"><div class="grid2">
-    <div><div class="label">Tu nombre completo *</div><input type="text" id="eval-nombre" placeholder="Nombre completo" value="${st.evalNombre||''}"/></div>
+    <div><div class="label">Tu nombre completo *</div>
+      <input type="text" id="eval-nombre" placeholder="Nombre completo" value="${st.evalNombre||''}"
+        onblur="checkAutoExistente(this.value)"/>
+      <div id="eval-nombre-warn" style="display:none;margin-top:6px;padding:8px 12px;background:#fde8e8;border:1px solid rgba(220,38,38,0.2);border-radius:9px;font-size:0.82rem;color:#8b2020">
+        🚫 <strong id="eval-nombre-warn-txt"></strong>
+      </div>
+    </div>
     <div><div class="label">Jefe directo / Área</div><input type="text" id="eval-jefe" placeholder="${d.calificador}" value="${st.evaluador||'Autoevaluación'}"/></div>
     <div><div class="label">Cargo</div><div style="padding:10px 0;font-size:0.92rem;font-weight:500">${d.cargo}</div></div>
     <div><div class="label">Fecha</div><div style="padding:10px 0;font-size:0.92rem">${new Date().toLocaleDateString('es-EC',{day:'2-digit',month:'long',year:'numeric'})}</div></div>
@@ -644,12 +650,58 @@ function addInd(){
 }
 
 // ── PASO 4: Resultados ────────────────────────────────────
+// ── Verificar en vivo si ya existe autoevaluación para ese nombre ──
+async function checkAutoExistente(nombre){
+  if(!nombre || nombre.trim().length < 3) return;
+  const {data} = await db.from('evaluaciones')
+    .select('id')
+    .eq('empresa_id', empresa.id)
+    .ilike('nombre_empleado', nombre.trim())
+    .not('promedio_auto','is',null)
+    .maybeSingle();
+  const warnDiv = document.getElementById('eval-nombre-warn');
+  const warnTxt = document.getElementById('eval-nombre-warn-txt');
+  if(!warnDiv || !warnTxt) return;
+  if(data){
+    warnTxt.textContent = nombre.trim() + ' ya tiene una autoevaluación registrada. No se puede duplicar.';
+    warnDiv.style.display = 'block';
+  } else {
+    warnDiv.style.display = 'none';
+  }
+}
+
 async function calcularResultados(){
   const nombre=document.getElementById('eval-nombre')?.value||'';
   const jefe=document.getElementById('eval-jefe')?.value||st.evaluador;
-  if(!nombre.trim()){ alert('Ingresa el nombre del empleado evaluado.'); return; }
+  if(!nombre.trim()){ alert('Ingresa tu nombre antes de continuar.'); return; }
   const n=st.prios.length, vals=Object.values(st.evals);
   if(vals.length<n){ alert(`Califica las ${n} funciones antes de continuar.`); return; }
+
+  // ── Bloquear autoevaluación duplicada ──────────────────
+  // 1) Verificar en BD si ya existe una autoevaluación para este empleado en esta empresa
+  const {data:yaExiste} = await db.from('evaluaciones')
+    .select('id')
+    .eq('empresa_id', empresa.id)
+    .ilike('nombre_empleado', nombre.trim())
+    .not('promedio_auto','is',null)
+    .maybeSingle();
+  if(yaExiste){
+    const root=document.getElementById('app-root');
+    const warn=document.createElement('div');
+    warn.className='alert alert-error';
+    warn.style.cssText='position:fixed;top:24px;left:50%;transform:translateX(-50%);z-index:999;max-width:460px;width:90%;box-shadow:0 8px 32px rgba(0,0,0,0.18)';
+    warn.innerHTML=`<span style="font-size:1.1rem">🚫</span><div><strong>Autoevaluación ya registrada</strong><br><span style="font-size:0.85rem">${nombre.trim()} ya tiene una autoevaluación guardada en el sistema. Solo se permite una por persona.</span></div>`;
+    document.body.appendChild(warn);
+    setTimeout(()=>warn.remove(),6000);
+    return;
+  }
+  // 2) Bloqueo local (mismo dispositivo)
+  const localKey = 'autoeval_' + empresa.id + '_' + nombre.trim().toLowerCase().replace(/\s+/g,'_');
+  if(localStorage.getItem(localKey)==='1'){
+    alert(`Ya completaste tu autoevaluación desde este dispositivo, ${nombre.trim()}.`);
+    return;
+  }
+
   st.evalNombre=nombre;
   st.evaluador=jefe;
 
@@ -746,10 +798,12 @@ async function calcularResultados(){
       });
       await db.from('evaluacion_detalle').insert(det);
       st.lastResult.evalId = evalData.id;
+      // Bloquear re-evaluación en este dispositivo
+      const localKey2 = 'autoeval_' + empresa.id + '_' + nombre.trim().toLowerCase().replace(/\s+/g,'_');
+      localStorage.setItem(localKey2, '1');
     }
   } catch(e){
     console.error('Error al guardar en BD:', e.message);
-    // Mostrar error visible en resultados pero no bloquear
     st.lastResult.saveError = e.message;
   }
 
