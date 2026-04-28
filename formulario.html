@@ -100,6 +100,20 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;
 .doc-table textarea{resize:vertical;min-height:54px;}
 .doc-table select{appearance:auto;}
 
+/* Validación visual */
+.field-error input,.field-error textarea,.field-error select{
+  background:#fde8e8!important;outline:2px solid var(--red)!important;outline-offset:-2px;}
+.field-error-msg{font-size:0.72rem;color:var(--red);padding:3px 12px 5px;display:block;}
+.func-row input.func-error{background:#fde8e8!important;outline:2px solid var(--red)!important;}
+
+/* Pantalla de gracias */
+.gracias-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-height:60vh;text-align:center;gap:20px;padding:40px 20px;}
+.gracias-icon{font-size:4rem;animation:pop 0.5s cubic-bezier(0.34,1.56,0.64,1);}
+@keyframes pop{0%{transform:scale(0)}100%{transform:scale(1)}}
+.gracias-title{font-family:'DM Serif Display',serif;font-size:2rem;color:var(--dark)}
+.gracias-sub{font-size:1rem;color:var(--muted);max-width:420px;line-height:1.6}
+
 /* Sección de funciones */
 .funcs-header{background:var(--y);color:var(--dark);font-size:0.82rem;font-weight:700;
   text-transform:uppercase;letter-spacing:0.06em;text-align:center;padding:9px 12px;
@@ -179,8 +193,10 @@ function buildFuncRow(i) {
     <td class="func-num">${i}</td>
     <td style="display:flex;align-items:center;gap:4px;">
       <input type="text" id="func-${i}" placeholder="" autocomplete="off"
-        onkeydown="handleFuncKey(event, ${i})" style="flex:1;border:none;background:transparent;padding:8px 12px;font-family:'DM Sans',sans-serif;font-size:0.9rem;color:var(--dark);outline:none;transition:background 0.15s;"
-        onfocus="this.style.background='#fffbeb'" onblur="this.style.background='transparent'"/>
+        onkeydown="handleFuncKey(event, ${i})"
+        onfocus="this.classList.remove('func-error');this.style.background='#fffbeb'"
+        onblur="this.style.background='transparent'"
+        style="flex:1;border:none;background:transparent;padding:8px 12px;font-family:'DM Sans',sans-serif;font-size:0.9rem;color:var(--dark);outline:none;transition:background 0.15s;"/>
       <button onclick="eliminarFila(${i})" class="no-print" title="Eliminar fila"
         style="flex-shrink:0;background:none;border:none;cursor:pointer;color:#ccc;font-size:1rem;padding:4px 8px;border-radius:6px;transition:all 0.15s;"
         onmouseover="this.style.color='var(--red)';this.style.background='var(--red-soft)'"
@@ -269,11 +285,50 @@ async function init() {
       return;
     }
     empresa = data;
+
+    // Verificar si ya fue enviado desde este navegador
+    const blockKey = 'formulario_enviado_' + (empresa.token_acceso || empresa.id || 'default');
+    if(localStorage.getItem(blockKey) === '1') {
+      document.getElementById('header-empresa-name').textContent = data.nombre;
+      mostrarGraciasYaBloqueado();
+      return;
+    }
+
     document.getElementById('header-empresa-name').textContent = data.nombre;
     renderForm();
+
+    // Adjuntar máscaras de formato
+    const fecEl = document.getElementById('d-fecha-contrato');
+    const horEl = document.getElementById('d-horario');
+    if(fecEl) fecEl.addEventListener('input', applyMaskFecha);
+    if(horEl) horEl.addEventListener('input', applyMaskHora);
+
+    // Limpiar error al corregir campo
+    ['d-nombre','d-cargo','d-fecha-contrato','d-horario','d-educacion',
+     'd-jefe','d-cargo-jefe','d-personas-cargo','d-lugar','d-herramientas','d-observaciones'
+    ].forEach(id => {
+      const el = document.getElementById(id);
+      if(el) el.addEventListener('input', () => clearError(id));
+      if(el && el.tagName==='SELECT') el.addEventListener('change', () => clearError(id));
+    });
   } catch (e) {
     showError('Error de conexión', 'No se pudo conectar con el servidor. Intenta de nuevo.');
   }
+}
+
+// ── PANTALLA YA ENVIADO ───────────────────────────────────
+function mostrarGraciasYaBloqueado() {
+  const root = document.getElementById('app-root');
+  root.innerHTML = `
+    <div class="gracias-screen">
+      <div class="gracias-icon">🔒</div>
+      <h2 class="gracias-title">Formulario ya enviado</h2>
+      <p class="gracias-sub">
+        Este formulario ya fue completado desde este dispositivo.<br/><br/>
+        Si crees que hay un error, contacta al administrador.
+      </p>
+    </div>
+  `;
 }
 
 // ── RENDER FORMULARIO ─────────────────────────────────────
@@ -318,15 +373,15 @@ function renderForm() {
         </tr>
         <tr>
           <td class="cell-label">Nombre y Apellido</td>
-          <td class="cell-input"><input type="text" id="d-nombre" placeholder="Nombre completo del empleado"/></td>
+          <td class="cell-input"><input type="text" id="d-nombre" placeholder="Nombre completo del empleado" maxlength="80"/></td>
           <td class="cell-label">Cargo que desempeña</td>
-          <td class="cell-input"><input type="text" id="d-cargo" placeholder="Ej: Gerente General"/></td>
+          <td class="cell-input"><input type="text" id="d-cargo" placeholder="Ej: Gerente General" maxlength="80"/></td>
         </tr>
         <tr>
           <td class="cell-label">Fecha en que fue contratado</td>
-          <td class="cell-input"><input type="text" id="d-fecha-contrato" placeholder="DD-MM-AAAA"/></td>
+          <td class="cell-input"><input type="text" id="d-fecha-contrato" placeholder="DD-MM-AAAA" maxlength="10" inputmode="numeric"/></td>
           <td class="cell-label">Horario de trabajo</td>
-          <td class="cell-input"><input type="text" id="d-horario" placeholder="08:00 – 17:00"/></td>
+          <td class="cell-input"><input type="text" id="d-horario" placeholder="08:00 – 17:00" maxlength="13" inputmode="numeric"/></td>
         </tr>
         <tr>
           <td class="cell-label">Nivel de educación aprobado</td>
@@ -344,9 +399,9 @@ function renderForm() {
         </tr>
         <tr>
           <td class="cell-label">Nombre de su jefe inmediato<br/><span style="font-weight:400;font-size:0.7rem">(a quién rinde cuentas)</span></td>
-          <td class="cell-input"><input type="text" id="d-jefe" placeholder="Nombre del jefe"/></td>
+          <td class="cell-input"><input type="text" id="d-jefe" placeholder="Nombre del jefe" maxlength="80"/></td>
           <td class="cell-label">Cargo del jefe inmediato</td>
-          <td class="cell-input"><input type="text" id="d-cargo-jefe" placeholder="Cargo del jefe"/></td>
+          <td class="cell-input"><input type="text" id="d-cargo-jefe" placeholder="Cargo del jefe" maxlength="80"/></td>
         </tr>
         <tr>
           <td class="cell-label">Personas a su cargo<br/><span style="font-weight:400;font-size:0.7rem">(nombre, apellido y cargo. Si no tiene, escriba N/A)</span></td>
@@ -354,7 +409,7 @@ function renderForm() {
         </tr>
         <tr>
           <td class="cell-label">Lugar de trabajo<br/><span style="font-weight:400;font-size:0.7rem">(sucursal, planta, oficina, bodega, etc.)</span></td>
-          <td class="cell-input" colspan="3"><input type="text" id="d-lugar" placeholder="Ej: Oficina, Edificio Sky Building piso 4"/></td>
+          <td class="cell-input" colspan="3"><input type="text" id="d-lugar" placeholder="Ej: Oficina, Edificio Sky Building piso 4" maxlength="120"/></td>
         </tr>
       </table>
 
@@ -402,7 +457,7 @@ function renderForm() {
     <!-- ACCIONES -->
     <div class="actions-bar no-print">
       <button class="btn btn-primary" onclick="guardarCargo()">
-        💾 Guardar cargo en el sistema
+        📤 Enviar formulario
       </button>
       <span id="msg-guardar"></span>
       <button class="btn btn-yellow admin-only" id="btn-pdf" onclick="descargarPDF()" style="${isAdmin ? 'display:inline-flex' : 'display:none'}">
@@ -412,29 +467,148 @@ function renderForm() {
   `;
 }
 
+// ── MÁSCARAS DE FORMATO ───────────────────────────────────
+function applyMaskFecha(e) {
+  const inp = e.target;
+  let v = inp.value.replace(/\D/g,'');
+  if(v.length > 8) v = v.slice(0,8);
+  let out = '';
+  if(v.length <= 2) out = v;
+  else if(v.length <= 4) out = v.slice(0,2)+'-'+v.slice(2);
+  else out = v.slice(0,2)+'-'+v.slice(2,4)+'-'+v.slice(4);
+  inp.value = out;
+}
+
+function applyMaskHora(e) {
+  const inp = e.target;
+  // Permite escribir HH:MM – HH:MM
+  let raw = inp.value;
+  // solo dígitos y separadores
+  let digits = raw.replace(/[^\d]/g,'');
+  if(digits.length > 8) digits = digits.slice(0,8);
+  let out = '';
+  if(digits.length <= 2) out = digits;
+  else if(digits.length <= 4) out = digits.slice(0,2)+':'+digits.slice(2);
+  else if(digits.length <= 6) out = digits.slice(0,2)+':'+digits.slice(2,4)+' – '+digits.slice(4);
+  else out = digits.slice(0,2)+':'+digits.slice(2,4)+' – '+digits.slice(4,6)+':'+digits.slice(6);
+  inp.value = out;
+}
+
+// ── VALIDACIÓN ───────────────────────────────────────────
+function markError(id, msg) {
+  const inp = document.getElementById(id);
+  if(!inp) return;
+  const cell = inp.closest('.cell-input') || inp.closest('td');
+  if(cell) cell.classList.add('field-error');
+  // Elimina mensaje previo
+  const prev = cell && cell.querySelector('.field-error-msg');
+  if(prev) prev.remove();
+  if(msg && cell) {
+    const span = document.createElement('span');
+    span.className = 'field-error-msg';
+    span.textContent = msg;
+    cell.appendChild(span);
+  }
+}
+
+function clearError(id) {
+  const inp = document.getElementById(id);
+  if(!inp) return;
+  const cell = inp.closest('.cell-input') || inp.closest('td');
+  if(cell) {
+    cell.classList.remove('field-error');
+    const msg = cell.querySelector('.field-error-msg');
+    if(msg) msg.remove();
+  }
+}
+
+function validarFecha(val) {
+  // DD-MM-AAAA, 10 chars
+  if(!/^\d{2}-\d{2}-\d{4}$/.test(val)) return false;
+  const [d,m,y] = val.split('-').map(Number);
+  if(m<1||m>12||d<1||d>31||y<1900||y>2099) return false;
+  return true;
+}
+
+function validarHorario(val) {
+  // HH:MM – HH:MM
+  return /^\d{2}:\d{2}\s*[–-]\s*\d{2}:\d{2}$/.test(val.trim());
+}
+
 // ── GUARDAR CARGO (solo nombre del cargo + funciones a la BD) ──
 async function guardarCargo() {
-  const cargo = document.getElementById('d-cargo').value.trim();
   const msgEl = document.getElementById('msg-guardar');
+  let ok = true;
 
-  if(!cargo){
-    msgEl.innerHTML = '<span style="color:var(--red);font-size:0.85rem">⚠ El campo "Cargo que desempeña" es obligatorio.</span>';
-    document.getElementById('d-cargo').focus();
-    return;
-  }
+  // Limpiar errores previos
+  ['d-nombre','d-cargo','d-fecha-contrato','d-horario','d-educacion',
+   'd-jefe','d-cargo-jefe','d-personas-cargo','d-lugar','d-herramientas','d-observaciones'].forEach(clearError);
 
+  // ── Validar campos ──
+  const nombre = document.getElementById('d-nombre').value.trim();
+  if(!nombre){ markError('d-nombre','Este campo es obligatorio.'); ok=false; }
+  else if(nombre.length < 5){ markError('d-nombre','Ingresa al menos 5 caracteres.'); ok=false; }
+
+  const cargo = document.getElementById('d-cargo').value.trim();
+  if(!cargo){ markError('d-cargo','Este campo es obligatorio.'); ok=false; }
+  else if(cargo.length < 3){ markError('d-cargo','Ingresa al menos 3 caracteres.'); ok=false; }
+
+  const fecha = document.getElementById('d-fecha-contrato').value.trim();
+  if(!fecha){ markError('d-fecha-contrato','Este campo es obligatorio.'); ok=false; }
+  else if(!validarFecha(fecha)){ markError('d-fecha-contrato','Usa el formato DD-MM-AAAA.'); ok=false; }
+
+  const horario = document.getElementById('d-horario').value.trim();
+  if(!horario){ markError('d-horario','Este campo es obligatorio.'); ok=false; }
+  else if(!validarHorario(horario)){ markError('d-horario','Usa el formato HH:MM – HH:MM.'); ok=false; }
+
+  const edu = document.getElementById('d-educacion').value;
+  if(!edu){ markError('d-educacion','Selecciona una opción.'); ok=false; }
+
+  const jefe = document.getElementById('d-jefe').value.trim();
+  if(!jefe){ markError('d-jefe','Este campo es obligatorio.'); ok=false; }
+
+  const cargoJefe = document.getElementById('d-cargo-jefe').value.trim();
+  if(!cargoJefe){ markError('d-cargo-jefe','Este campo es obligatorio.'); ok=false; }
+
+  const personas = document.getElementById('d-personas-cargo').value.trim();
+  if(!personas){ markError('d-personas-cargo','Este campo es obligatorio. Si no aplica, escribe N/A.'); ok=false; }
+
+  const lugar = document.getElementById('d-lugar').value.trim();
+  if(!lugar){ markError('d-lugar','Este campo es obligatorio.'); ok=false; }
+
+  const herr = document.getElementById('d-herramientas').value.trim();
+  if(!herr){ markError('d-herramientas','Este campo es obligatorio.'); ok=false; }
+
+  const obs = document.getElementById('d-observaciones').value.trim();
+  if(!obs){ markError('d-observaciones','Este campo es obligatorio.'); ok=false; }
+
+  // Validar funciones (mínimo 2)
   const funciones = [];
+  let funcError = false;
   for(let i=1; i<=numFilas; i++){
-    const v = document.getElementById('func-'+i)?.value.trim();
+    const inp = document.getElementById('func-'+i);
+    const v = inp?.value.trim();
     if(v) funciones.push(v);
+    else if(inp) { inp.classList.add('func-error'); funcError=true; }
+  }
+  if(funciones.length < 2){
+    if(!funcError) {
+      // Marcar la primera vacía
+      const inp = document.getElementById('func-1');
+      if(inp) inp.classList.add('func-error');
+    }
+    msgEl.innerHTML = '<span style="color:var(--red);font-size:0.85rem">⚠ Ingresa al menos 2 funciones. Los campos marcados son obligatorios.</span>';
+    ok=false;
   }
 
-  if(funciones.length < 2){
-    msgEl.innerHTML = '<span style="color:var(--red);font-size:0.85rem">⚠ Ingresa al menos 2 funciones.</span>';
+  if(!ok){
+    if(funciones.length >= 2) msgEl.innerHTML = '<span style="color:var(--red);font-size:0.85rem">⚠ Completa todos los campos obligatorios antes de enviar.</span>';
+    // Scroll al primer error
+    const firstErr = document.querySelector('.field-error, .func-error');
+    if(firstErr) firstErr.scrollIntoView({behavior:'smooth',block:'center'});
     return;
   }
-
-  msgEl.innerHTML = '<span style="font-size:0.85rem;color:var(--muted)"><span class="spinner"></span> Guardando...</span>';
+  msgEl.innerHTML = '<span style="font-size:0.85rem;color:var(--muted)"><span class="spinner"></span> Enviando formulario...</span>';
 
   try {
     // 1. Insertar cargo
@@ -474,11 +648,36 @@ async function guardarCargo() {
     });
     if(errAO) throw errAO;
 
-    msgEl.innerHTML = '<span style="color:var(--green);font-size:0.85rem">✓ Cargo <strong>"'+cargo+'"</strong> guardado con '+funciones.length+' función(es) y análisis ocupacional registrado.</span>';
+    // Marcar como enviado en localStorage (bloqueo por navegador/dispositivo)
+    const blockKey = 'formulario_enviado_' + (empresa?.token_acceso || empresa?.id || 'default');
+    localStorage.setItem(blockKey, '1');
+
+    // Mostrar pantalla de gracias
+    mostrarGracias(nombre, cargo);
 
   } catch(e){
     msgEl.innerHTML = '<span style="color:var(--red);font-size:0.85rem">⚠ Error: '+e.message+'</span>';
   }
+}
+
+// ── PANTALLA DE GRACIAS ───────────────────────────────────
+function mostrarGracias(nombre, cargo) {
+  const root = document.getElementById('app-root');
+  root.innerHTML = `
+    <div class="gracias-screen">
+      <div class="gracias-icon">✅</div>
+      <h2 class="gracias-title">¡Gracias por enviar tu formulario!</h2>
+      <p class="gracias-sub">
+        <strong>${nombre}</strong>, tu información para el cargo de <strong>${cargo}</strong> 
+        ha sido registrada correctamente.<br/><br/>
+        Puedes cerrar esta ventana.
+      </p>
+      <div style="padding:14px 24px;background:var(--y-soft);border:1px solid var(--y-border);
+        border-radius:12px;font-size:0.85rem;color:var(--dark2);max-width:360px;">
+        📋 Tu respuesta ha sido guardada en el sistema SISDEC.
+      </div>
+    </div>
+  `;
 }
 
 // ── DESCARGAR PDF (solo admin) ────────────────────────────
