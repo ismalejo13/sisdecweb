@@ -491,9 +491,6 @@ async function verRankingEmpresa(empId, empNombre){
   modal.style.display = 'flex';
   document.getElementById('modal-eval-title').textContent = empNombre + ' · Ranking de empleados';
   document.getElementById('modal-eval-sub').textContent   = 'Ordenados por promedio, de mayor a menor';
-  // Footer limpio para el ranking — los PDFs están en cada fila de detalle
-  document.getElementById('modal-eval-actions').innerHTML =
-    '<button class="btn btn-outline" onclick="document.getElementById(\'modal-eval\').style.display=\'none\'">Cerrar</button>';
 
   const {data} = await db.from('evaluaciones')
     .select('id, nombre_empleado, nombre_evaluador, promedio, cargos(nombre)')
@@ -1098,12 +1095,37 @@ async function exportarEvaluaciones(filtroEmpresaId=null){
 
 /* ─── INFORME DE TABULACIÓN GENERAL ─── */
 async function generarInformeTabular(empId, empNombre){
+  // Traer evaluaciones con cargo completo (incluyendo cargo_key para el fallback)
   const {data: evals} = await db.from('evaluaciones')
-    .select('nombre_empleado, nombre_evaluador, promedio, cargos(nombre)')
+    .select('nombre_empleado, nombre_evaluador, promedio, promedio_auto, cargos(nombre, departamento, cargo_key)')
     .eq('empresa_id', empId)
     .order('created_at', {ascending:true});
 
   if(!evals?.length){ alert('Esta empresa no tiene evaluaciones aún.'); return; }
+
+  // Recopilar cargo_keys que no tienen departamento para buscar en globales
+  const sinDpto = [...new Set(
+    evals
+      .filter(e => !e.cargos?.departamento && e.cargos?.cargo_key)
+      .map(e => e.cargos.cargo_key)
+  )];
+
+  // Fallback: buscar departamento en cargos globales
+  let globalDptos = {};
+  if(sinDpto.length){
+    const {data: globales} = await db.from('cargos')
+      .select('cargo_key, departamento')
+      .eq('es_global', true)
+      .in('cargo_key', sinDpto);
+    (globales||[]).forEach(g => { if(g.departamento) globalDptos[g.cargo_key] = g.departamento; });
+  }
+
+  // Helper: obtener departamento con fallback al global
+  const getDpto = (cargo) => {
+    if(cargo?.departamento) return cargo.departamento;
+    if(cargo?.cargo_key && globalDptos[cargo.cargo_key]) return globalDptos[cargo.cargo_key];
+    return '—';
+  };
 
   const {jsPDF} = window.jspdf;
   const doc = new jsPDF({unit:'mm', format:'a4'});
@@ -1170,14 +1192,15 @@ async function generarInformeTabular(empId, empNombre){
     let lx = mg;
     cols.forEach(col => { lx+=col.w; doc.line(lx, y, lx, y+rowH); });
 
+    const pAuto = parseFloat(ev.promedio_auto)||0;
     const vals = [
       String(idx+1),
       ev.nombre_empleado||'',
       ev.cargos?.nombre||'—',
-      '—',
-      '—',
-      p>0 ? p.toFixed(1) : '0',
-      p>0 ? p.toFixed(1) : '0',
+      getDpto(ev.cargos),
+      pAuto>0 ? pAuto.toFixed(1) : '—',
+      p>0 ? p.toFixed(1) : '—',
+      p>0 ? p.toFixed(1) : '—',
     ];
 
     doc.setFont('helvetica','normal'); doc.setFontSize(7.5);
