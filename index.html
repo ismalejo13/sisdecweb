@@ -470,6 +470,10 @@ async function renderTabEmpresas(){
                   onclick="generarInformeTabular('${emp.id}','${emp.nombre.replace(/'/g,"\\'")}')">
             📊 Informe general
           </button>
+          <button class="btn btn-outline btn-xs"
+                  onclick="verOrganigramaEmpresa('${emp.id}','${emp.nombre.replace(/'/g,"\\'")}')">
+            🏗️ Organigrama
+          </button>
           <button class="btn btn-danger btn-xs"
                   onclick="eliminarEmpresa('${emp.id}','${emp.nombre.replace(/'/g,"\\'")}')">
             Eliminar
@@ -484,6 +488,205 @@ async function renderTabEmpresas(){
 }
 
 /* ─── RANKING POR EMPRESA (modal) ─── */
+/* ─── ORGANIGRAMA DE EMPRESA ─── */
+async function verOrganigramaEmpresa(empId, empNombre){
+  const modal = document.getElementById('modal-eval');
+  const body  = document.getElementById('modal-eval-body');
+  body.innerHTML = '<div style="text-align:center;padding:40px"><span class="spinner"></span></div>';
+  modal.style.display = 'flex';
+  document.getElementById('modal-eval-title').textContent = empNombre + ' · Organigrama';
+  document.getElementById('modal-eval-sub').textContent   = 'Jerarquía interna según evaluaciones registradas';
+
+  // Traer evaluaciones + autoevaluaciones
+  const {data: evals} = await db.from('evaluaciones')
+    .select('nombre_empleado, nombre_evaluador, promedio, promedio_auto, cargos(nombre)')
+    .eq('empresa_id', empId);
+
+  if(!evals?.length){
+    body.innerHTML = '<div class="empty-state"><div class="ei">🏗️</div><p>Sin evaluaciones registradas aún.</p></div>';
+    return;
+  }
+
+  // ── Construir nodos únicos por empleado ──
+  // Agrupar igual que en el informe: mismo nombre+cargo = mismo registro
+  const nodos = {}; // key → { nombre, cargo, promedio, pAuto, evaluador }
+  evals.forEach(ev => {
+    const key = (ev.nombre_empleado||'').trim().toLowerCase();
+    if(!nodos[key]){
+      nodos[key] = {
+        nombre:    (ev.nombre_empleado||'').trim(),
+        cargo:     ev.cargos?.nombre || '—',
+        promedio:  null,
+        pAuto:     null,
+        evaluador: (ev.nombre_evaluador||'').trim()
+      };
+    }
+    const p    = parseFloat(ev.promedio)     || 0;
+    const pAut = parseFloat(ev.promedio_auto) || 0;
+    if(p    > 0) nodos[key].promedio = p;
+    if(pAut > 0) nodos[key].pAuto    = pAut;
+    // Actualizar evaluador si este registro lo tiene
+    if(ev.nombre_evaluador && !nodos[key].evaluador)
+      nodos[key].evaluador = ev.nombre_evaluador.trim();
+  });
+
+  const lista = Object.values(nodos);
+
+  // ── Construir árbol de jerarquía ──
+  // Para cada nodo, su padre es el evaluador (si ese evaluador también es un empleado)
+  // Normalizar nombres para comparar
+  const norm = s => (s||'').trim().toLowerCase();
+
+  // mapa nombre_norm → nodo
+  const porNombre = {};
+  lista.forEach(n => { porNombre[norm(n.nombre)] = n; });
+
+  // Asignar hijos
+  lista.forEach(n => {
+    n.hijos = [];
+    n.padreKey = null;
+  });
+  lista.forEach(n => {
+    const evKey = norm(n.evaluador);
+    if(evKey && porNombre[evKey] && evKey !== norm(n.nombre)){
+      n.padreKey = evKey;
+      porNombre[evKey].hijos.push(n);
+    }
+  });
+
+  // Raíces: nodos sin padre válido dentro de la empresa
+  const raices = lista.filter(n => !n.padreKey);
+
+  // ── Renderizar tarjeta de nodo ──
+  function nivelColor(p){
+    if(!p || p<=0) return { color:'#6b7280', bg:'#f3f4f6', letra:'—' };
+    if(p>=7.9) return { color:'#16a34a', bg:'#f0fdf4', letra:'A' };
+    if(p>=5)   return { color:'#b45309', bg:'#fffbeb', letra:'C' };
+    return       { color:'#dc2626', bg:'#fef2f2', letra:'F' };
+  }
+
+  function cardHTML(nodo, depth){
+    const pFinal = (nodo.promedio>0 && nodo.pAuto>0)
+      ? ((nodo.promedio+nodo.pAuto)/2)
+      : (nodo.promedio || nodo.pAuto || 0);
+    const nc = nivelColor(pFinal);
+    const autoTag = nodo.pAuto > 0
+      ? `<span style="font-size:0.68rem;background:rgba(99,102,241,0.1);color:#4338ca;border-radius:6px;padding:1px 6px;font-weight:600">AUTO ${nodo.pAuto.toFixed(1)}</span>`
+      : '';
+    const supTag = nodo.promedio > 0
+      ? `<span style="font-size:0.68rem;background:rgba(0,0,0,0.06);color:#374151;border-radius:6px;padding:1px 6px;font-weight:600">SUP ${nodo.promedio.toFixed(1)}</span>`
+      : '';
+
+    return `<div style="
+      background:#fff;
+      border:2px solid ${depth===0?'#1a1f2a':'#e5e7eb'};
+      border-radius:14px;
+      padding:14px 18px;
+      min-width:190px;max-width:220px;
+      box-shadow:${depth===0?'0 4px 18px rgba(0,0,0,0.13)':'0 2px 8px rgba(0,0,0,0.07)'};
+      text-align:center;
+      position:relative;
+    ">
+      <div style="font-size:0.72rem;font-weight:700;letter-spacing:0.07em;color:#9ca3af;text-transform:uppercase;margin-bottom:4px">${nodo.cargo}</div>
+      <div style="font-weight:700;font-size:0.97rem;color:#1a1f2a;margin-bottom:8px">${nodo.nombre}</div>
+      <div style="display:flex;gap:5px;justify-content:center;flex-wrap:wrap;margin-bottom:8px">
+        ${autoTag}${supTag}
+      </div>
+      ${pFinal>0 ? `<div style="
+        display:inline-block;
+        background:${nc.bg};
+        color:${nc.color};
+        font-weight:800;
+        font-size:1.05rem;
+        border-radius:9px;
+        padding:4px 14px;
+        border:1px solid ${nc.color}22;
+      ">${pFinal.toFixed(1)} <span style="font-size:0.75rem;font-weight:600">${nc.letra}</span></div>` : `<div style="font-size:0.8rem;color:#d1d5db">Sin evaluación</div>`}
+    </div>`;
+  }
+
+  // ── Renderizar árbol recursivo ──
+  function treeHTML(nodos, depth){
+    if(!nodos.length) return '';
+    return `
+      <div style="display:flex;gap:${depth===0?'32px':'24px'};justify-content:center;align-items:flex-start;flex-wrap:wrap">
+        ${nodos.map(n => `
+          <div style="display:flex;flex-direction:column;align-items:center;gap:0">
+            ${cardHTML(n, depth)}
+            ${n.hijos.length ? `
+              <div style="width:2px;height:22px;background:#d1d5db"></div>
+              <div style="position:relative;display:flex;gap:0;align-items:flex-start;justify-content:center">
+                <div style="
+                  position:absolute;top:0;left:50%;transform:translateX(-50%);
+                  height:2px;
+                  width:${n.hijos.length>1?'calc(100% - 0px)':'2px'};
+                  background:#d1d5db;
+                "></div>
+                <div style="display:flex;gap:24px;padding-top:0;position:relative">
+                  ${n.hijos.map(h => `
+                    <div style="display:flex;flex-direction:column;align-items:center">
+                      <div style="width:2px;height:22px;background:#d1d5db"></div>
+                      ${treeHTML([h], depth+1)}
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        `).join('')}
+      </div>`;
+  }
+
+  // Leyenda
+  const leyenda = `<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:20px;padding:12px 16px;background:#f9fafb;border-radius:12px;border:1px solid #e5e7eb">
+    <div style="font-size:0.78rem;font-weight:700;color:#6b7280;align-self:center">LEYENDA:</div>
+    <div style="display:flex;align-items:center;gap:6px;font-size:0.78rem">
+      <span style="background:#f0fdf4;color:#16a34a;border-radius:6px;padding:2px 8px;font-weight:700;border:1px solid #16a34a22">A · Sobresaliente</span> ≥ 7.9
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;font-size:0.78rem">
+      <span style="background:#fffbeb;color:#b45309;border-radius:6px;padding:2px 8px;font-weight:700;border:1px solid #b4530922">C · Aprobado</span> 5.0 – 7.8
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;font-size:0.78rem">
+      <span style="background:#fef2f2;color:#dc2626;border-radius:6px;padding:2px 8px;font-weight:700;border:1px solid #dc262622">F · Insuficiente</span> < 5.0
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;font-size:0.78rem;margin-left:auto">
+      <span style="background:rgba(99,102,241,0.1);color:#4338ca;border-radius:6px;padding:2px 7px;font-weight:600">AUTO</span> Autoevaluación
+      <span style="background:rgba(0,0,0,0.06);color:#374151;border-radius:6px;padding:2px 7px;font-weight:600">SUP</span> Superior
+    </div>
+  </div>`;
+
+  // Info de empleados sin jerarquía detectada
+  const sinJerarquia = lista.filter(n => !n.padreKey && !n.hijos.length);
+  const conJerarquia = lista.filter(n => n.padreKey || n.hijos.length);
+
+  let html = leyenda;
+
+  if(raices.length){
+    html += `<div style="overflow-x:auto;padding:8px 0 24px">`;
+    html += treeHTML(raices, 0);
+    html += `</div>`;
+  }
+
+  // Empleados sin relación jerárquica detectada
+  if(sinJerarquia.length){
+    html += `<div style="margin-top:8px;border-top:1px solid #e5e7eb;padding-top:16px">
+      <div style="font-size:0.78rem;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:0.07em;margin-bottom:12px">
+        👤 Sin jerarquía detectada (${sinJerarquia.length})
+      </div>
+      <div style="display:flex;gap:14px;flex-wrap:wrap">
+        ${sinJerarquia.map(n => cardHTML(n, 1)).join('')}
+      </div>
+    </div>`;
+  }
+
+  if(!lista.length){
+    html = '<div class="empty-state"><div class="ei">🏗️</div><p>Sin datos suficientes para construir el organigrama.</p></div>';
+  }
+
+  body.innerHTML = html;
+}
+
+
 async function verRankingEmpresa(empId, empNombre){
   const modal = document.getElementById('modal-eval');
   const body  = document.getElementById('modal-eval-body');
@@ -1181,19 +1384,15 @@ async function generarInformeTabular(empId, empNombre){
   // ── Agrupar por empleado: unir autoevaluación + evaluación superior ──
   const grupos = {};
   evals.forEach(ev => {
-    // Clave única: nombre + cargo
     const key = (ev.nombre_empleado||'').trim().toLowerCase() + '||' + (ev.cargos?.nombre||'').trim().toLowerCase();
     if(!grupos[key]){
       grupos[key] = { ev, promedio: null, pAuto: null };
     }
-    const p    = parseFloat(ev.promedio)    || 0;
+    const p    = parseFloat(ev.promedio)      || 0;
     const pAut = parseFloat(ev.promedio_auto) || 0;
-    // Una fila de autoevaluación tiene promedio_auto pero no promedio
-    // Una fila de superior tiene promedio pero no promedio_auto
-    if(pAut > 0) grupos[key].pAuto   = pAut;
+    if(pAut > 0) grupos[key].pAuto    = pAut;
     if(p    > 0) grupos[key].promedio = p;
-    // Conservar el ev más completo para datos del cargo
-    if(p > 0) grupos[key].ev = ev;
+    if(p    > 0) grupos[key].ev = ev;
   });
 
   const filas = Object.values(grupos);
@@ -1204,10 +1403,7 @@ async function generarInformeTabular(empId, empNombre){
     const ev    = g.ev;
     const p     = g.promedio || 0;
     const pAuto = g.pAuto    || 0;
-    // Promedio final: si ambos existen → media; si solo uno → ese valor
-    const pFinal = (p > 0 && pAuto > 0)
-      ? (p + pAuto) / 2
-      : (p > 0 ? p : pAuto);
+    const pFinal = (p > 0 && pAuto > 0) ? (p + pAuto) / 2 : (p > 0 ? p : pAuto);
 
     const bg = idx%2===0 ? [255,255,255] : [248,247,244];
     doc.setFillColor(...bg);
@@ -1215,17 +1411,16 @@ async function generarInformeTabular(empId, empNombre){
     doc.setDrawColor(220,218,215); doc.setLineWidth(0.15);
     doc.rect(mg, y, W-2*mg, rowH);
 
-    // líneas verticales
     let lx = mg;
     cols.forEach(col => { lx+=col.w; doc.line(lx, y, lx, y+rowH); });
 
-    const vals = [
+    const vals2 = [
       String(idx+1),
       ev.nombre_empleado||'',
       ev.cargos?.nombre||'—',
       getDpto(ev.cargos),
-      pAuto > 0 ? pAuto.toFixed(1) : '—',
-      p     > 0 ? p.toFixed(1)     : '—',
+      pAuto  > 0 ? pAuto.toFixed(1)  : '—',
+      p      > 0 ? p.toFixed(1)      : '—',
       pFinal > 0 ? pFinal.toFixed(1) : '—',
     ];
 
@@ -1239,7 +1434,7 @@ async function generarInformeTabular(empId, empNombre){
         doc.setFont('helvetica','normal'); doc.setTextColor(26,31,42);
       }
       const tx = col.align==='center' ? cx+col.w/2 : cx+2;
-      const txt = doc.splitTextToSize(vals[ci], col.w-4);
+      const txt = doc.splitTextToSize(vals2[ci], col.w-4);
       doc.text(txt[0]||'', tx, y+4.5, {align: col.align==='center'?'center':'left'});
       cx += col.w;
     });
