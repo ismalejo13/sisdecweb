@@ -362,9 +362,8 @@ function showTab(tab){
 
 /* ─── HELPERS ─── */
 function nivelInfo(p){
-  if(p >= 7.9) return { letra:'A', label:'Sobresaliente', cls:'badge-green', color:'var(--green)' };
-  if(p >= 5.0) return { letra:'C', label:'Aprobado',      cls:'badge-amber', color:'#d97706' };
-  return               { letra:'F', label:'Insuficiente',  cls:'badge-red',   color:'var(--red)' };
+  if(p >= 8) return { letra:'A', label:'Aprobado',   cls:'badge-green', color:'var(--green)' };
+  return            { letra:'F', label:'Reprobado',  cls:'badge-red',   color:'var(--red)'   };
 }
 function copyLink(link, btn){
   navigator.clipboard.writeText(link).then(()=>{
@@ -423,17 +422,16 @@ async function renderTabEmpresas(){
     const prom       = evalCount ? proms.reduce((a,b)=>a+b,0)/proms.length : null;
     const promInfo   = prom !== null ? nivelInfo(prom) : null;
 
-    const cntA = proms.filter(p=>p>=7.9).length;
-    const cntC = proms.filter(p=>p>=5.0&&p<7.9).length;
-    const cntF = proms.filter(p=>p<5.0).length;
+    const cntA = proms.filter(p=>p>=8).length;
+    const cntC = 0;
+    const cntF = proms.filter(p=>p<8).length;
 
     const rankingHtml = evalCount === 0
       ? `<span style="color:var(--muted);font-size:0.8rem">—</span>`
       : `<div style="display:flex;gap:4px;justify-content:center;cursor:pointer"
              onclick="verRankingEmpresa('${emp.id}','${emp.nombre.replace(/'/g,"\\'")}')">
-           ${cntA>0?`<span class="badge badge-green" title="Sobresaliente (7.9–10)">A·${cntA}</span>`:''}
-           ${cntC>0?`<span class="badge badge-amber" title="Aprobado (5.0–7.8)">C·${cntC}</span>`:''}
-           ${cntF>0?`<span class="badge badge-red"   title="Insuficiente (0–4.9)">F·${cntF}</span>`:''}
+           ${cntA>0?`<span class="badge badge-green" title="Aprobado (≥ 8)">A·${cntA}</span>`:''}
+           ${cntF>0?`<span class="badge badge-red"   title="Reprobado (< 8)">F·${cntF}</span>`:''}
          </div>`;
 
     h += `<tr>
@@ -568,8 +566,7 @@ async function verOrganigramaEmpresa(empId, empNombre){
   // ── Renderizar tarjeta de nodo ──
   function nivelColor(p){
     if(!p || p<=0) return { color:'#6b7280', bg:'#f3f4f6', letra:'—' };
-    if(p>=7.9) return { color:'#16a34a', bg:'#f0fdf4', letra:'A' };
-    if(p>=5)   return { color:'#b45309', bg:'#fffbeb', letra:'C' };
+    if(p>=8) return { color:'#16a34a', bg:'#f0fdf4', letra:'A' };
     return       { color:'#dc2626', bg:'#fef2f2', letra:'F' };
   }
 
@@ -649,13 +646,10 @@ async function verOrganigramaEmpresa(empId, empNombre){
   const leyenda = `<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:20px;padding:12px 16px;background:#f9fafb;border-radius:12px;border:1px solid #e5e7eb">
     <div style="font-size:0.78rem;font-weight:700;color:#6b7280;align-self:center">LEYENDA:</div>
     <div style="display:flex;align-items:center;gap:6px;font-size:0.78rem">
-      <span style="background:#f0fdf4;color:#16a34a;border-radius:6px;padding:2px 8px;font-weight:700;border:1px solid #16a34a22">A · Sobresaliente</span> ≥ 7.9
+      <span style="background:#f0fdf4;color:#16a34a;border-radius:6px;padding:2px 8px;font-weight:700;border:1px solid #16a34a22">A · Aprobado</span> ≥ 8
     </div>
     <div style="display:flex;align-items:center;gap:6px;font-size:0.78rem">
-      <span style="background:#fffbeb;color:#b45309;border-radius:6px;padding:2px 8px;font-weight:700;border:1px solid #b4530922">C · Aprobado</span> 5.0 – 7.8
-    </div>
-    <div style="display:flex;align-items:center;gap:6px;font-size:0.78rem">
-      <span style="background:#fef2f2;color:#dc2626;border-radius:6px;padding:2px 8px;font-weight:700;border:1px solid #dc262622">F · Insuficiente</span> < 5.0
+      <span style="background:#fef2f2;color:#dc2626;border-radius:6px;padding:2px 8px;font-weight:700;border:1px solid #dc262622">F · Reprobado</span> < 8
     </div>
     <div style="display:flex;align-items:center;gap:6px;font-size:0.78rem;margin-left:auto">
       <span style="background:rgba(99,102,241,0.1);color:#4338ca;border-radius:6px;padding:2px 7px;font-weight:600">AUTO</span> Autoevaluación
@@ -713,30 +707,23 @@ async function verRankingEmpresa(empId, empNombre){
     return;
   }
 
-  const cntA = data.filter(e=>parseFloat(e.promedio)>=7.9).length;
-  const cntC = data.filter(e=>{ const p=parseFloat(e.promedio); return p>=5&&p<7.9; }).length;
-  const cntF = data.filter(e=>parseFloat(e.promedio)<5).length;
+  const cntA = data.filter(e=>parseFloat(e.promedio)>=8).length;
+  const cntC = 0;
+  const cntF = data.filter(e=>parseFloat(e.promedio)<8).length;
 
   let h = `<div style="display:flex;gap:10px;margin-bottom:18px;flex-wrap:wrap">
     <div class="kpi" style="padding:12px 16px;flex:1;min-width:120px">
       <div class="kpi-icon">🏆</div>
       <div>
         <div class="kpi-val" style="font-size:1.5rem;color:var(--green)">${cntA}</div>
-        <div class="kpi-lbl">Sobresaliente (A)<br><span style="font-size:0.68rem;font-weight:400">7.9 – 10</span></div>
-      </div>
-    </div>
-    <div class="kpi" style="padding:12px 16px;flex:1;min-width:120px">
-      <div class="kpi-icon">📘</div>
-      <div>
-        <div class="kpi-val" style="font-size:1.5rem;color:#8a5a00">${cntC}</div>
-        <div class="kpi-lbl">Aprobado (C)<br><span style="font-size:0.68rem;font-weight:400">5.0 – 7.8</span></div>
+        <div class="kpi-lbl">Aprobado (A)<br><span style="font-size:0.68rem;font-weight:400">≥ 8</span></div>
       </div>
     </div>
     <div class="kpi" style="padding:12px 16px;flex:1;min-width:120px">
       <div class="kpi-icon">⚠️</div>
       <div>
         <div class="kpi-val" style="font-size:1.5rem;color:var(--red)">${cntF}</div>
-        <div class="kpi-lbl">Insuficiente (F)<br><span style="font-size:0.68rem;font-weight:400">0 – 4.9</span></div>
+        <div class="kpi-lbl">Reprobado (F)<br><span style="font-size:0.68rem;font-weight:400">< 8</span></div>
       </div>
     </div>
   </div>
@@ -754,8 +741,8 @@ async function verRankingEmpresa(empId, empNombre){
   data.forEach((ev, i) => {
     const p = parseFloat(ev.promedio)||0;
     const n = nivelInfo(p);
-    const esSobresaliente = p >= 7.9;
-    const esInsuficiente  = p < 5.0 && p > 0;
+    const esSobresaliente = p >= 8;
+    const esInsuficiente  = p < 8 && p > 0;
     const planBtn = (esSobresaliente || esInsuficiente)
       ? `<button class="btn btn-xs ${esSobresaliente?'btn-yellow':'btn-danger'}" style="margin-top:4px"
                  onclick="generarPlanMejoramiento('${ev.id}','${(ev.nombre_empleado||'').replace(/'/g,"\\'")}',${esSobresaliente})">
@@ -848,7 +835,7 @@ async function renderTabEvaluaciones(filtroEmpresaId=null, filtroNombre=null){
       <td>
         <div style="display:flex;flex-direction:column;gap:5px">
           <button class="btn btn-outline btn-xs" onclick="verDetalleEval('${ev.id}')">Ver detalle</button>
-          ${(()=>{ const esSob = p>=7.9; const esIns = p<5&&p>0; return (esSob||esIns)?`<button class="btn btn-xs ${esSob?'btn-yellow':'btn-danger'}" onclick="generarPlanMejoramiento('${ev.id}','${ev.nombre_empleado.replace(/'/g,"\\'")}',${esSob})">${esSob?'⭐ Plan desarrollo':'📋 Plan mejora'}</button>`:''; })()}
+          ${(()=>{ const esSob = p>=8; const esIns = p<8&&p>0; return (esSob||esIns)?`<button class="btn btn-xs ${esSob?'btn-yellow':'btn-danger'}" onclick="generarPlanMejoramiento('${ev.id}','${ev.nombre_empleado.replace(/'/g,"\\'")}',${esSob})">${esSob?'⭐ Plan desarrollo':'📋 Plan mejora'}</button>`:''; })()}
           <button class="btn btn-danger btn-xs"
                   onclick="eliminarEvaluacion('${ev.id}','${ev.nombre_empleado.replace(/'/g,"\\'")}')">
             🗑 Eliminar
@@ -989,7 +976,7 @@ async function descargarPDFEval(evalId){
 
   // KPIs
   const colW = (W-2*mg)/3;
-  const rgb = p>=7.9?[26,102,57]:p>=5?[138,90,0]:[139,32,32];
+  const rgb = p>=8?[26,102,57]:[139,32,32];
   doc.setFillColor(...rgb); doc.roundedRect(mg, y, colW-4, 20, 3, 3, 'F');
   doc.setFont('helvetica','bold'); doc.setFontSize(16); doc.setTextColor(255,255,255);
   doc.text(p.toFixed(1)+'/10', mg+(colW-4)/2, y+11, {align:'center'});
@@ -1678,7 +1665,7 @@ async function generarPDFDesdePlan(){
   y += dh;
   celdaDatos('NOMBRE DEL EVALUADOR:', ev.nombre_evaluador||'', mg, cw, y, dh);
   celdaDatos('CARGO EVALUADOR:', '', mg+cw, cw, y, dh);
-  const rgb = p>=7.9?[22,163,74]:p>=5?[180,120,0]:[220,38,38];
+  const rgb = p>=8?[22,163,74]:[220,38,38];
   celdaDatos('CALIFICACION DEL EVALUADO:', '', mg+cw*2, cw, y, dh);
   doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(...rgb);
   doc.text(p.toFixed(1)+'/10', mg+cw*2+3, y+11);

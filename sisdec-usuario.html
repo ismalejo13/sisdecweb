@@ -439,6 +439,9 @@ async function confirmCargo(){
     const cargoSel = cargosDisponibles.find(c => c.id === v);
     st.cargoId = v;
 
+    if(!st.evaluador && cargoSel?.calificador) st.evaluador = cargoSel.calificador;
+    if(cargoEmpleadoMap[v]) st.evalNombre = cargoEmpleadoMap[v];
+
     if(cargoSel?.cargo_key && DATOS[cargoSel.cargo_key]){
       // Cargo global con datos hardcoded (para funciones ya están en BD también)
       st.cargoKey    = cargoSel.cargo_key;
@@ -548,13 +551,43 @@ function renderStep2(){
 }
 
 // ── PASO 3: Evaluación ────────────────────────────────────
-function renderStep3(){
+async function cargarEvaluadores(){
+  const {data} = await db.from('evaluaciones')
+    .select('nombre_evaluador')
+    .eq('empresa_id', empresa.id)
+    .not('nombre_evaluador', 'is', null);
+  const unicos = [...new Set((data||[]).map(e => e.nombre_evaluador).filter(Boolean))];
+  return unicos;
+}
+
+async function renderStep3(){
+  window._evaluadoresLista = await cargarEvaluadores();
   const d = getCargoData();
   let h=stepsHTML(3);
   h+=empBadge();
   h+=`<div class="card"><div class="grid2">
     <div><div class="label">Empleado evaluado *</div><input type="text" id="eval-nombre" placeholder="Nombre completo" value="${st.evalNombre||''}"/></div>
-    <div><div class="label">Evaluador</div><input type="text" id="eval-jefe" placeholder="${d.calificador}" value="${st.evaluador}"/></div>
+    <div>
+      <div class="label">Evaluador</div>
+      <select id="eval-jefe-sel" onchange="
+        const v = this.value;
+        document.getElementById('eval-jefe-nuevo').style.display = v === '__nuevo__' ? 'block' : 'none';
+        if(v !== '__nuevo__') st.evaluador = v;
+      ">
+        <option value="">— Seleccionar evaluador —</option>
+        ${window._evaluadoresLista
+          ? window._evaluadoresLista.map(e =>
+              `<option value="${e}" ${st.evaluador === e ? 'selected' : ''}>${e}</option>`
+            ).join('')
+          : ''}
+        <option value="__nuevo__">✏ Escribir nuevo evaluador...</option>
+      </select>
+      <input type="text" id="eval-jefe-nuevo"
+        placeholder="Nombre del evaluador"
+        value="${!window._evaluadoresLista?.includes(st.evaluador) ? st.evaluador : ''}"
+        style="margin-top:8px; display:${(!window._evaluadoresLista?.includes(st.evaluador) && st.evaluador) ? 'block' : 'none'}"
+        oninput="st.evaluador = this.value"/>
+    </div>
     <div><div class="label">Cargo</div><div style="padding:10px 0;font-size:0.92rem;font-weight:500">${d.cargo}</div></div>
     <div><div class="label">Fecha</div><div style="padding:10px 0;font-size:0.92rem">${new Date().toLocaleDateString('es-EC',{day:'2-digit',month:'long',year:'numeric'})}</div></div>
   </div></div>`;
@@ -589,7 +622,11 @@ function renderStep3(){
 
 function saveEvalState(){
   st.evalNombre=document.getElementById('eval-nombre')?.value||'';
-  st.evaluador=document.getElementById('eval-jefe')?.value||st.evaluador;
+  const sel = document.getElementById('eval-jefe-sel');
+  const jefe = (sel?.value === '__nuevo__' || sel?.value === '')
+    ? (document.getElementById('eval-jefe-nuevo')?.value || st.evaluador)
+    : sel?.value || st.evaluador;
+  st.evaluador = jefe;
 }
 
 function renderIndList(){
@@ -615,7 +652,10 @@ function addInd(){
 // ── PASO 4: Resultados ────────────────────────────────────
 async function calcularResultados(){
   const nombre=document.getElementById('eval-nombre')?.value||'';
-  const jefe=document.getElementById('eval-jefe')?.value||st.evaluador;
+  const sel = document.getElementById('eval-jefe-sel');
+  const jefe = (sel?.value === '__nuevo__' || sel?.value === '')
+    ? (document.getElementById('eval-jefe-nuevo')?.value || st.evaluador)
+    : sel?.value || st.evaluador;
   if(!nombre.trim()){ alert('Ingresa el nombre del empleado evaluado.'); return; }
   const n=st.prios.length, vals=Object.values(st.evals);
   if(vals.length<n){ alert(`Califica las ${n} funciones antes de continuar.`); return; }
@@ -791,7 +831,15 @@ function nuevaEval(){
 function render(){
   const root=document.getElementById('app-root');
   const fns=[renderStep0,renderStep1,renderStep2,renderStep3,renderStep4];
-  root.innerHTML=fns[st.step]();
+  const result = fns[st.step]();
+  if(result instanceof Promise){
+    result.then(html => root.innerHTML = html).catch(err => {
+      console.error(err);
+      root.innerHTML = `<div class="center-screen"><p style="color:var(--muted)">Error al cargar el paso. Recarga la página.</p></div>`;
+    });
+  } else {
+    root.innerHTML = result;
+  }
 }
 
 // ── EXCEL ─────────────────────────────────────────────────
