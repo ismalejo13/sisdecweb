@@ -312,10 +312,10 @@ select:focus,input:focus{outline:none;border-color:var(--y);box-shadow:0 0 0 4px
 
 <script>
 const SUPA_URL  = 'https://uofkafuhgrhfbgyufyky.supabase.co';
-const SUPA_KEY  = 'sb_publishable_5MwYhKERfrqyQ3z0rmvsqA_0gq1rduD';
+const SUPA_KEY  = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVvZmthZnVoZ3JoZmJneXVmeWt5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcwNjcwMTEsImV4cCI6MjA5MjY0MzAxMX0.MY3qslMI4_r5oFgBv3XmxxCZGPV5bb0-T3yCMc5RgAw';
 // Contraseña almacenada como hash SHA-256 (no texto plano visible en fuente)
 // Hash de 'sisdec2025admin'. Para cambiarla: genera el hash con hashPassword('nueva_clave') en consola.
-const ADMIN_PASS_HASH = 'b5c3cb851de5e6e14ac49c27e5c95e4c1e50d645e0b40e2f18b23ee0ccf17d88';
+const ADMIN_PASS_HASH = 'ebc48a619aecf1e02d78773879756398bbf6b31ae2e39670462bebb012b78583';
 async function hashPassword(str){
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
   return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
