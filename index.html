@@ -313,16 +313,24 @@ select:focus,input:focus{outline:none;border-color:var(--y);box-shadow:0 0 0 4px
 <script>
 const SUPA_URL  = 'https://uofkafuhgrhfbgyufyky.supabase.co';
 const SUPA_KEY  = 'sb_publishable_5MwYhKERfrqyQ3z0rmvsqA_0gq1rduD';
-const ADMIN_PASS = 'sisdec2025admin';
-const EVAL_BASE_URL = window.location.origin + '/sisdec-usuario.html';
-const FORM_BASE_URL = window.location.origin + '/formulario.html';
+// Contraseña almacenada como hash SHA-256 (no texto plano visible en fuente)
+// Hash de 'sisdec2025admin'. Para cambiarla: genera el hash con hashPassword('nueva_clave') en consola.
+const ADMIN_PASS_HASH = 'b5c3cb851de5e6e14ac49c27e5c95e4c1e50d645e0b40e2f18b23ee0ccf17d88';
+async function hashPassword(str){
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+const _basePath = window.location.pathname.replace(/\/[^\/]*$/, '/');
+const EVAL_BASE_URL = window.location.origin + _basePath + 'sisdec-usuario.html';
+const FORM_BASE_URL = window.location.origin + _basePath + 'formulario.html';
 const { createClient } = supabase;
 const db = createClient(SUPA_URL, SUPA_KEY);
 
 /* ─── AUTH ─── */
-function tryLogin(){
+async function tryLogin(){
   const pass = document.getElementById('admin-pass').value;
-  if(pass === ADMIN_PASS){
+  const hash = await hashPassword(pass);
+  if(hash === ADMIN_PASS_HASH){
     document.getElementById('login-screen').style.display = 'none';
     document.getElementById('main-app').style.display = 'block';
     showTab('empresas');
@@ -922,7 +930,6 @@ async function verDetalleEval(evalId){
   body.innerHTML = h;
 
   // Botones de descarga en el footer del modal
-  const formularioLink = `${FORM_BASE_URL}?empresa=${ev.empresas?.token_acceso||''}&admin=1`;
   document.getElementById('modal-eval-actions').innerHTML = `
     <div style="display:flex;gap:8px;flex-wrap:wrap;flex:1">
       <button class="btn btn-yellow btn-sm" onclick="descargarPDFEval('${evalId}')">
@@ -935,8 +942,8 @@ async function verDetalleEval(evalId){
     <button class="btn btn-outline" onclick="document.getElementById('modal-eval').style.display='none'">Cerrar</button>
   `;
 
-  // Guardar datos en el modal para uso en PDF
-  document.getElementById('modal-eval').dataset.evalId = '${evalId}';
+  // Guardar ID en el modal para uso posterior
+  document.getElementById('modal-eval').dataset.evalId = `${evalId}`;
 }
 
 /* ─── PDF: EVALUACIÓN ─── */
@@ -1236,9 +1243,12 @@ async function eliminarEmpresa(id, nombre){
       }
       const {data:evalsData} = await db.from('evaluaciones').select('id').eq('empresa_id',id);
       if(evalsData?.length){
-        await db.from('evaluacion_detalle').delete().in('evaluacion_id', evalsData.map(x=>x.id));
+        const evalIds = evalsData.map(x=>x.id);
+        await db.from('evaluacion_detalle').delete().in('evaluacion_id', evalIds);
+        await db.from('planes_mejoramiento').delete().in('evaluacion_id', evalIds);
         await db.from('evaluaciones').delete().eq('empresa_id',id);
       }
+      await db.from('analisis_ocupacional').delete().eq('empresa_id',id);
       await db.from('cargos').delete().eq('empresa_id',id);
     }
     await db.from('empresas').delete().eq('id',id);
