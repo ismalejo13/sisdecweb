@@ -186,11 +186,12 @@ input[type=text]:focus{outline:none;border-color:var(--y);box-shadow:0 0 0 4px r
 </div>
 
 <script>
-const SUPA_URL = 'https://dypwvxpzrqtfbqtklswy.supabase.co';
-const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR5cHd2eHB6cnF0ZmJxdGtsc3d5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDM1MzEyMzgsImV4cCI6MjA1OTEwNzIzOH0.GF6JqGGCLa7kcVNV3kLYKZxFMtIF7MJiOVH5NimQyYM';
+const SUPA_URL = 'https://uofkafuhgrhfbgyufyky.supabase.co';
+const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVvZmthZnVoZ3JoZmJneXVmeWt5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcwNjcwMTEsImV4cCI6MjA5MjY0MzAxMX0.MY3qslMI4_r5oFgBv3XmxxCZGPV5bb0-T3yCMc5RgAw';
 const db = supabase.createClient(SUPA_URL, SUPA_KEY);
 
-const ESCALA_LABELS = ['','Nunca','Rara vez','A veces','Frecuentemente','Siempre'];
+const ESCALA_VALS = [2,4,6,8,10];
+const ESCALA_LABELS = {2:'Nunca',4:'Rara vez',6:'A veces',8:'Frecuentemente',10:'Siempre'};
 
 let empresa = null;
 let competencias = [];
@@ -199,7 +200,7 @@ let st = {
   evaluadorNombre: '',
   empleadoNombre: '',
   rol: '',
-  califs: {}   // competencia_id → 1..5
+  califs: {}   // competencia_id -> 2,4,6,8,10
 };
 
 /* ─── INIT ─── */
@@ -292,10 +293,19 @@ function renderStep0(){
             <div class="rol-name">Jefe directo</div>
             <div class="rol-desc">Supervisor inmediato</div>
           </div>
-          <div class="rol-card ${st.rol==='colaborador'?'selected':''}" onclick="setRol(this,'colaborador')">
+          <div class="rol-card ${st.rol.startsWith('colaborador')?'selected':''}" onclick="toggleColabs(this)">
             <div class="rol-icon">🤝</div>
             <div class="rol-name">Colaborador</div>
             <div class="rol-desc">Par o compañero de trabajo</div>
+          </div>
+        </div>
+        <div id="colab-nums" style="display:${st.rol.startsWith('colaborador')?'block':'none'};margin-top:10px">
+          <span class="label" style="margin-bottom:8px">Selecciona número de colaborador</span>
+          <div class="rol-grid" style="grid-template-columns:repeat(4,1fr)">
+            ${[1,2,3,4].map(n=>`
+              <div class="rol-card ${st.rol==='colaborador'+n?'selected':''}" style="padding:12px" onclick="setRol(this,'colaborador${n}')">
+                <div class="rol-name">Colaborador ${n}</div>
+              </div>`).join('')}
           </div>
         </div>
       </div>
@@ -303,7 +313,7 @@ function renderStep0(){
 
     <div class="alert" style="background:#eff6ff;border-color:rgba(29,78,216,0.18);color:#1e3a8a">
       <span>📋</span>
-      <span>Evaluarás <strong>${competencias.length} competencia${competencias.length!==1?'s':''}</strong> usando una escala del 1 (Nunca) al 5 (Siempre).</span>
+      <span>Evaluarás <strong>${competencias.length} competencia${competencias.length!==1?'s':''}</strong> usando una escala del 2 (Nunca) al 10 (Siempre).</span>
     </div>
 
     <button class="btn btn-primary" onclick="confirmarIdentificacion()">Continuar → Calificar competencias</button>`;
@@ -313,6 +323,24 @@ function setRol(el, rol){
   st.rol = rol;
   document.querySelectorAll('.rol-card').forEach(c=>c.classList.remove('selected'));
   el.classList.add('selected');
+  const colabs = document.getElementById('colab-nums');
+  if(colabs) colabs.style.display = rol.startsWith('colaborador') ? 'block' : 'none';
+}
+
+function toggleColabs(el){
+  st.rol = st.rol.startsWith('colaborador') ? st.rol : 'colaborador1';
+  document.querySelectorAll('.rol-card').forEach(c=>c.classList.remove('selected'));
+  if(el) el.classList.add('selected');
+  const colabs = document.getElementById('colab-nums');
+  if(colabs) colabs.style.display = 'block';
+  const selectedNum = document.querySelector(`#colab-nums .rol-card[onclick*="${st.rol}"]`);
+  if(selectedNum) selectedNum.classList.add('selected');
+}
+
+function rolLabel(rol){
+  if(rol === 'jefe') return 'Jefe directo';
+  if(rol && rol.startsWith('colaborador')) return 'Colaborador ' + rol.replace('colaborador','');
+  return 'Colaborador';
 }
 
 async function confirmarIdentificacion(){
@@ -322,15 +350,15 @@ async function confirmarIdentificacion(){
   if(!empleado){ alert('Ingresa el nombre del empleado a evaluar.'); return; }
   if(!st.rol){ alert('Selecciona tu rol.'); return; }
 
-  // Verificar duplicado
+  // Verificar duplicado por rol para mantener jefe + hasta 4 colaboradores.
   const {data} = await db.from('evaluacion_comportamientos')
     .select('id')
     .eq('empresa_id', empresa.id)
-    .ilike('evaluador_nombre', evaluador)
     .ilike('empleado_nombre', empleado)
+    .eq('rol', st.rol)
     .maybeSingle();
   if(data){
-    alert(`Ya existe una evaluación de comportamientos registrada de "${evaluador}" para "${empleado}".`);
+    alert(`Ya existe una evaluación de comportamientos registrada como "${rolLabel(st.rol)}" para "${empleado}".`);
     return;
   }
 
@@ -350,7 +378,7 @@ function renderStep1(){
   competencias.forEach((c, idx)=>{
     const val = st.califs[c.id] || 0;
     let opts = '';
-    for(let v=1; v<=5; v++){
+    ESCALA_VALS.forEach(v=>{
       opts += `
         <div class="escala-opt">
           <input type="radio" name="comp-${c.id}" id="r-${c.id}-${v}" value="${v}"
@@ -360,7 +388,7 @@ function renderStep1(){
             <span class="escala-lbl">${ESCALA_LABELS[v]}</span>
           </label>
         </div>`;
-    }
+    });
     rows += `
       <div class="comp-row" id="crow-${c.id}">
         <div class="comp-header">
@@ -387,7 +415,7 @@ function renderStep1(){
         <div><span class="label" style="margin-bottom:2px">Tu nombre</span>
           <div style="font-weight:600">${esc(st.evaluadorNombre)}</div></div>
         <div><span class="label" style="margin-bottom:2px">Rol</span>
-          <div style="font-weight:600">${st.rol==='jefe'?'👔 Jefe directo':'🤝 Colaborador'}</div></div>
+          <div style="font-weight:600">${st.rol==='jefe'?'👔 Jefe directo':'🤝 '+rolLabel(st.rol)}</div></div>
       </div>
     </div>
 
@@ -446,8 +474,8 @@ function renderStep2(){
   const suma = calificadas.reduce((acc,c)=>acc+(st.califs[c.id]||0),0);
   const prom = calificadas.length ? (suma/calificadas.length).toFixed(2) : '—';
   const promNum = parseFloat(prom)||0;
-  const nivel = promNum>=4.5?'Excelente':promNum>=3.5?'Bueno':promNum>=2.5?'Regular':promNum>=1.5?'Bajo':'Muy bajo';
-  const colorNivel = promNum>=4.5?'#1a6639':promNum>=3.5?'#3b6d11':promNum>=2.5?'#8a5a00':'#8b2020';
+  const nivel = promNum>=9?'Excelente':promNum>=7?'Bueno':promNum>=5?'Regular':promNum>=3?'Bajo':'Muy bajo';
+  const colorNivel = promNum>=9?'#1a6639':promNum>=7?'#3b6d11':promNum>=5?'#8a5a00':'#8b2020';
 
   let rows = '';
   competencias.forEach(c=>{
@@ -455,7 +483,7 @@ function renderStep2(){
     rows += `<tr>
       <td style="font-size:0.88rem">${esc(c.nombre)}</td>
       <td style="text-align:center">
-        ${v ? `<div class="stars">${[1,2,3,4,5].map(s=>`<span class="star">${s<=v?'★':'☆'}</span>`).join('')}</div>` : '<span style="color:#bbb;font-size:0.8rem">—</span>'}
+        ${v ? `<span style="font-weight:700;color:${colorPorVal(v)}">${v}/10</span>` : '<span style="color:#bbb;font-size:0.8rem">—</span>'}
       </td>
       <td style="text-align:center;font-weight:700;color:${v?colorPorVal(v):'#bbb'}">${v||'—'}</td>
       <td style="font-size:0.82rem;color:var(--muted)">${v?ESCALA_LABELS[v]:'Sin calificar'}</td>
@@ -476,7 +504,7 @@ function renderStep2(){
         <div style="font-size:2.2rem;font-weight:700;color:var(--dark)">${calificadas.length}/${competencias.length}</div>
         <div style="font-size:0.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-top:4px">Competencias calificadas</div>
         <div style="font-size:0.88rem;font-weight:600;color:var(--muted);margin-top:4px">
-          ${st.rol==='jefe'?'👔 Jefe directo':'🤝 Colaborador'} · ${esc(st.evaluadorNombre)}
+          ${st.rol==='jefe'?'👔 Jefe directo':'🤝 '+rolLabel(st.rol)} · ${esc(st.evaluadorNombre)}
         </div>
       </div>
     </div>
@@ -487,7 +515,7 @@ function renderStep2(){
           <thead>
             <tr>
               <th>Competencia</th>
-              <th style="text-align:center">Estrellas</th>
+              <th style="text-align:center">Puntaje</th>
               <th style="text-align:center">Nota</th>
               <th>Nivel</th>
             </tr>
@@ -504,7 +532,7 @@ function renderStep2(){
 }
 
 function colorPorVal(v){
-  return v>=4?'#1a6639':v>=3?'#3b6d11':v>=2?'#8a5a00':'#8b2020';
+  return v>=8?'#1a6639':v>=6?'#3b6d11':v>=4?'#8a5a00':'#8b2020';
 }
 
 /* ─── GUARDAR ─── */
@@ -553,8 +581,8 @@ function mostrarExito(promedio){
   const calificadas = competencias.filter(c=>st.califs[c.id]);
   const prom = promedio ? promedio.toFixed(2) : '—';
   const promNum = parseFloat(prom)||0;
-  const nivel = promNum>=4.5?'Excelente':promNum>=3.5?'Bueno':promNum>=2.5?'Regular':promNum>=1.5?'Bajo':'Muy bajo';
-  const colorNivel = promNum>=4.5?'#1a6639':promNum>=3.5?'#3b6d11':promNum>=2.5?'#8a5a00':'#8b2020';
+  const nivel = promNum>=9?'Excelente':promNum>=7?'Bueno':promNum>=5?'Regular':promNum>=3?'Bajo':'Muy bajo';
+  const colorNivel = promNum>=9?'#1a6639':promNum>=7?'#3b6d11':promNum>=5?'#8a5a00':'#8b2020';
 
   document.getElementById('app-root').innerHTML = `
     <div class="card">
@@ -563,7 +591,7 @@ function mostrarExito(promedio){
         <h2 style="font-family:'DM Serif Display',serif;font-size:1.8rem;margin-bottom:8px">Evaluación guardada</h2>
         <p style="color:var(--muted);font-size:0.95rem;max-width:440px;margin:0 auto 28px">
           La evaluación de comportamientos de <strong>${esc(st.empleadoNombre)}</strong>
-          fue registrada correctamente como <strong>${st.rol==='jefe'?'jefe directo':'colaborador'}</strong>.
+          fue registrada correctamente como <strong>${st.rol==='jefe'?'jefe directo':rolLabel(st.rol).toLowerCase()}</strong>.
         </p>
         <div style="display:inline-flex;gap:0;border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-bottom:28px">
           <div style="padding:16px 22px;text-align:center;border-right:1px solid var(--border)">
@@ -576,7 +604,7 @@ function mostrarExito(promedio){
             <div style="font-size:0.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-top:3px">Competencias</div>
           </div>
           <div style="padding:16px 22px;text-align:center">
-            <div style="font-size:1.1rem;font-weight:700;color:var(--dark);text-transform:capitalize">${st.rol}</div>
+            <div style="font-size:1.1rem;font-weight:700;color:var(--dark);text-transform:capitalize">${rolLabel(st.rol)}</div>
             <div style="font-size:0.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-top:3px">Rol</div>
           </div>
         </div>

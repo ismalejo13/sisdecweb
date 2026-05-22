@@ -182,8 +182,8 @@ select:focus,input:focus{outline:none;border-color:var(--y);box-shadow:0 0 0 4px
 </div>
 
 <script>
-const SUPA_URL = 'https://dypwvxpzrqtfbqtklswy.supabase.co';
-const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR5cHd2eHB6cnF0ZmJxdGtsc3d5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDM1MzEyMzgsImV4cCI6MjA1OTEwNzIzOH0.GF6JqGGCLa7kcVNV3kLYKZxFMtIF7MJiOVH5NimQyYM';
+const SUPA_URL = 'https://uofkafuhgrhfbgyufyky.supabase.co';
+const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVvZmthZnVoZ3JoZmJneXVmeWt5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcwNjcwMTEsImV4cCI6MjA5MjY0MzAxMX0.MY3qslMI4_r5oFgBv3XmxxCZGPV5bb0-T3yCMc5RgAw';
 const db = supabase.createClient(SUPA_URL, SUPA_KEY);
 
 let empresa = null;
@@ -361,7 +361,7 @@ function renderInforme(nombre, evals, comps, calFuncs){
       ${kpiCard(promGlobal, 'Promedio Desempeño', promGlobal!==null?nivelLabel(promGlobal):'—')}
       ${kpiCard(promAuto, 'Autoevaluación', promAuto!==null?'':'Pendiente')}
       ${kpiCard(promJefe, 'Jefe Directo', promJefe!==null?'':'Pendiente')}
-      ${kpiCard(promComp!==null?promComp.toFixed(1)+'/5':null, 'Comportamientos', promComp!==null?compNivel(promComp):'Pendiente', true)}
+      ${kpiCard(promComp!==null?promComp.toFixed(1)+'/10':null, 'Comportamientos', promComp!==null?compNivel(promComp):'Pendiente', true)}
     </div>
 
     <!-- SECCIÓN 1: EVALUACIÓN DE DESEMPEÑO -->
@@ -549,7 +549,7 @@ function renderComportamientos(comps){
   // Agregar por competencia
   const compMap = {};
   comps.forEach(c=>{
-    const rol = c.rol==='jefe'?'Jefe':'Colaborador';
+    const rol = c.rol==='jefe'?'Jefe':`Colaborador ${String(c.rol||'').replace('colaborador','')}`;
     (c.comportamiento_detalle||[]).forEach(d=>{
       const nombre = d.competencias?.nombre || d.competencia_id || '?';
       if(!compMap[nombre]) compMap[nombre]={nombre, vals:[]};
@@ -566,8 +566,8 @@ function renderComportamientos(comps){
       <div class="eval-block-head">
         <div style="font-weight:600;font-size:0.88rem">${c.rol==='jefe'?'👔':'🤝'} ${esc(c.evaluador_nombre||'—')}</div>
         <div style="display:flex;align-items:center;gap:8px">
-          <span class="badge badge-dark">${c.rol==='jefe'?'Jefe':'Colaborador'}</span>
-          <span style="font-weight:700;color:${compColor(parseFloat(c.promedio||0))}">${parseFloat(c.promedio||0).toFixed(2)}/5</span>
+          <span class="badge badge-dark">${c.rol==='jefe'?'Jefe':`Colaborador ${String(c.rol||'').replace('colaborador','')}`}</span>
+          <span style="font-weight:700;color:${compColor(parseFloat(c.promedio||0))}">${parseFloat(c.promedio||0).toFixed(2)}/10</span>
         </div>
       </div>
       <div class="eval-block-body">
@@ -575,7 +575,7 @@ function renderComportamientos(comps){
           <div class="comp-row">
             <div style="font-size:0.86rem">${esc(d.competencias?.nombre||'Competencia')}</div>
             <div style="display:flex;align-items:center;gap:8px">
-              <div class="comp-stars">${[1,2,3,4,5].map(s=>`<span class="star ${s<=d.calificacion?'':'empty'}">${s<=d.calificacion?'★':'☆'}</span>`).join('')}</div>
+              <div style="font-size:0.8rem;color:var(--muted)">Puntaje</div>
               <span style="font-weight:700;font-size:0.9rem;color:${compColor(d.calificacion)}">${d.calificacion||'—'}</span>
             </div>
           </div>`).join('')}
@@ -591,7 +591,7 @@ function renderComportamientos(comps){
   return `
     <div class="grid2" style="margin-bottom:16px">
       <div class="card" style="margin:0;padding:20px;text-align:center">
-        <div style="font-size:2.4rem;font-weight:700;color:${color};line-height:1">${promedioGlobal.toFixed(2)}<span style="font-size:1rem;opacity:0.6">/5</span></div>
+        <div style="font-size:2.4rem;font-weight:700;color:${color};line-height:1">${promedioGlobal.toFixed(2)}<span style="font-size:1rem;opacity:0.6">/10</span></div>
         <div style="font-size:0.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-top:4px">Promedio comportamientos</div>
         <div style="font-size:0.88rem;font-weight:700;color:${color};margin-top:4px">${nivel}</div>
       </div>
@@ -601,7 +601,7 @@ function renderComportamientos(comps){
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
             <div style="font-size:0.83rem;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.nombre)}</div>
             <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
-              <div class="bar-wrap"><div class="bar-fill" style="width:${Math.round(c.avg/5*100)}%;background:${compColor(c.avg)}"></div></div>
+              <div class="bar-wrap"><div class="bar-fill" style="width:${Math.round(c.avg/10*100)}%;background:${compColor(c.avg)}"></div></div>
               <span style="font-weight:700;font-size:0.88rem;color:${compColor(c.avg)};min-width:28px;text-align:right">${c.avg.toFixed(1)}</span>
             </div>
           </div>`).join('')}
@@ -631,15 +631,15 @@ function nivelBadge(p){
   return 'badge-red';
 }
 function compColor(p){
-  if(p>=4.5) return '#1a6639';
-  if(p>=3.5) return '#3b6d11';
-  if(p>=2.5) return '#8a5a00';
+  if(p>=9) return '#1a6639';
+  if(p>=7) return '#3b6d11';
+  if(p>=5) return '#8a5a00';
   return '#8b2020';
 }
 function compNivel(p){
-  if(p>=4.5) return 'Excelente';
-  if(p>=3.5) return 'Bueno';
-  if(p>=2.5) return 'Regular';
+  if(p>=9) return 'Excelente';
+  if(p>=7) return 'Bueno';
+  if(p>=5) return 'Regular';
   return 'Por mejorar';
 }
 function showError(titulo, msg){

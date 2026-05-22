@@ -174,11 +174,11 @@ textarea{resize:vertical;min-height:72px;line-height:1.6;}
     <div style="margin-top:16px">
       <span class="label" style="margin-bottom:8px">Escala de calificación (fija para todas las competencias)</span>
       <div class="escala-grid">
-        <div class="escala-item"><div class="escala-val">1</div><div class="escala-lbl">Nunca / No lo demuestra</div></div>
-        <div class="escala-item"><div class="escala-val">2</div><div class="escala-lbl">Rara vez</div></div>
-        <div class="escala-item"><div class="escala-val">3</div><div class="escala-lbl">A veces</div></div>
-        <div class="escala-item"><div class="escala-val">4</div><div class="escala-lbl">Frecuentemente</div></div>
-        <div class="escala-item"><div class="escala-val">5</div><div class="escala-lbl">Siempre / Ejemplar</div></div>
+        <div class="escala-item"><div class="escala-val">2</div><div class="escala-lbl">Nunca / No lo demuestra</div></div>
+        <div class="escala-item"><div class="escala-val">4</div><div class="escala-lbl">Rara vez</div></div>
+        <div class="escala-item"><div class="escala-val">6</div><div class="escala-lbl">A veces</div></div>
+        <div class="escala-item"><div class="escala-val">8</div><div class="escala-lbl">Frecuentemente</div></div>
+        <div class="escala-item"><div class="escala-val">10</div><div class="escala-lbl">Siempre / Ejemplar</div></div>
       </div>
     </div>
 
@@ -190,8 +190,8 @@ textarea{resize:vertical;min-height:72px;line-height:1.6;}
 </div>
 
 <script>
-const SUPA_URL = 'https://dypwvxpzrqtfbqtklswy.supabase.co';
-const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR5cHd2eHB6cnF0ZmJxdGtsc3d5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDM1MzEyMzgsImV4cCI6MjA1OTEwNzIzOH0.GF6JqGGCLa7kcVNV3kLYKZxFMtIF7MJiOVH5NimQyYM';
+const SUPA_URL = 'https://uofkafuhgrhfbgyufyky.supabase.co';
+const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVvZmthZnVoZ3JoZmJneXVmeWt5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcwNjcwMTEsImV4cCI6MjA5MjY0MzAxMX0.MY3qslMI4_r5oFgBv3XmxxCZGPV5bb0-T3yCMc5RgAw';
 const db = supabase.createClient(SUPA_URL, SUPA_KEY);
 
 let empresa = null;
@@ -290,7 +290,7 @@ function render(){
       <div class="kpi">
         <div class="kpi-icon">📏</div>
         <div>
-          <div class="kpi-val">1–5</div>
+          <div class="kpi-val">2–10</div>
           <div class="kpi-lbl">Escala de evaluación</div>
         </div>
       </div>

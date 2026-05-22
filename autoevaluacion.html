@@ -286,6 +286,7 @@ async function init(){
 // ── CARGAR CARGOS DESDE BD ────────────────────────────────
 // mapa cargo_id → nombre_empleado (de analisis_ocupacional)
 let cargoEmpleadoMap = {};
+let cargoAnalisisMap = {};
 
 async function cargarCargos(){
   const [cargosRes, aoRes] = await Promise.all([
@@ -294,15 +295,17 @@ async function cargarCargos(){
       .or(`es_global.eq.true,empresa_id.eq.${empresa.id}`)
       .order('nombre'),
     db.from('analisis_ocupacional')
-      .select('cargo_id, nombre_empleado')
+      .select('cargo_id, nombre_empleado, jefe_inmediato')
       .eq('empresa_id', empresa.id)
   ]);
   if(!cargosRes.error && cargosRes.data) cargosDisponibles = cargosRes.data;
   // Poblar mapa cargo_id → nombre_empleado
   cargoEmpleadoMap = {};
+  cargoAnalisisMap = {};
   (aoRes.data||[]).forEach(r => {
     if(r.cargo_id && r.nombre_empleado)
       cargoEmpleadoMap[r.cargo_id] = r.nombre_empleado;
+    if(r.cargo_id) cargoAnalisisMap[r.cargo_id] = r;
   });
 }
 
@@ -332,6 +335,24 @@ function empBadge(){
 }
 
 function showStep(n){ st.step=n; render(); }
+
+function onCargoSeleccionado(cargoId){
+  const inputNombre = document.getElementById('inp-empleado');
+  const hint = document.getElementById('empleado-hint');
+  const cargoSel = cargosDisponibles.find(c => String(c.id) === String(cargoId));
+  const analisis = cargoAnalisisMap[cargoId];
+  const nombre = cargoEmpleadoMap[cargoId] || '';
+  st.cargoId = cargoId || null;
+  st.evalNombre = nombre;
+  st.evaluador = analisis?.jefe_inmediato || cargoSel?.calificador || st.evaluador || 'Autoevaluación';
+  if(inputNombre) inputNombre.value = nombre;
+  if(hint){
+    hint.textContent = nombre
+      ? 'Empleado registrado desde el análisis ocupacional.'
+      : 'No hay empleado registrado para este cargo. Usa el formulario de análisis ocupacional primero.';
+    hint.style.color = nombre ? 'var(--muted)' : '#8b2020';
+  }
+}
 
 // ── PASO 0: Seleccionar cargo ─────────────────────────────
 function renderStep0(){
@@ -421,15 +442,16 @@ function renderStep0(){
       <div class="grid2">
         <div>
           <div class="label">Cargo *</div>
-          <select id="sel-cargo">
+          <select id="sel-cargo" onchange="onCargoSeleccionado(this.value)">
             <option value="">— Seleccionar cargo —</option>
             <optgroup label="— Cargos estándar —">${optsGlobales}</optgroup>
             ${optsPropios}
           </select>
         </div>
         <div>
-          <div class="label">Departamento *</div>
-          <input type="text" id="inp-depto" placeholder="Ej: Ventas, Producción..."/>
+          <div class="label">Empleado registrado</div>
+          <input type="text" id="inp-empleado" value="${st.evalNombre||''}" placeholder="Se detecta al seleccionar cargo" readonly/>
+          <div id="empleado-hint" style="margin-top:6px;font-size:0.78rem;color:var(--muted)">Selecciona un cargo registrado en el análisis ocupacional.</div>
         </div>
       </div>
       ${listaPropios}
@@ -460,14 +482,20 @@ async function confirmCargo(){
   const v = sel.value;
   if(!v){ alert('Selecciona un cargo.'); return; }
 
-  st.depto = document.getElementById('inp-depto').value.trim();
-  if(!st.depto){ alert('El departamento es obligatorio.'); return; }
+  const empleadoDetectado = (document.getElementById('inp-empleado')?.value || cargoEmpleadoMap[v] || '').trim();
+  if(!empleadoDetectado){
+    alert('Este cargo no tiene empleado registrado en el análisis ocupacional. Registra primero al empleado desde el formulario.');
+    return;
+  }
+  st.evalNombre = empleadoDetectado;
   st.califs = {}; st.prios = []; st.evals = {}; st.indicadores = [];
 
   {
     // ── Cargo existente (global o propio) ─────────────────
-    const cargoSel = cargosDisponibles.find(c => c.id === v);
+    const cargoSel = cargosDisponibles.find(c => String(c.id) === String(v));
     st.cargoId = v;
+    st.depto = cargoSel?.departamento || '';
+    if(!st.evaluador) st.evaluador = cargoAnalisisMap[v]?.jefe_inmediato || cargoSel?.calificador || 'Autoevaluación';
 
     if(cargoSel?.cargo_key && DATOS[cargoSel.cargo_key]){
       // Cargo global con datos hardcoded (para funciones ya están en BD también)
@@ -770,32 +798,46 @@ async function calcularResultados(){
       .eq('cargo_id', cargoIdFinal)
       .order('numero');
 
+    const funcionesPriorizadas = st.prios.map((r,i)=>{
+      let fdb = null;
+      if(funcsDB?.length){
+        fdb = funcsDB.find(x => x.descripcion === r.f)
+           || funcsDB.find(x => x.numero === r.i+1);
+      }
+      return {
+        idx: r.i,
+        funcion_id: fdb?.id || null,
+        descripcion_funcion: r.f,
+        frecuencia: r.fr,
+        consecuencia: r.co,
+        complejidad: r.cp,
+        puntaje_prioridad: r.tot,
+        calificacion_auto: st.evals[i],
+        incluida: true
+      };
+    });
+
     const {data:evalData, error:evalErr} = await db.from('evaluaciones').insert({
       empresa_id: empresa.id,
       cargo_id: cargoIdFinal,
       nombre_empleado: nombre,
       nombre_evaluador: jefe,
-      promedio_auto: prom.toFixed(2),
+      tipo: 'auto',
+      promedio: parseFloat(prom.toFixed(2)),
+      promedio_auto: parseFloat(prom.toFixed(2)),
+      funciones_priorizadas: funcionesPriorizadas,
       nivel_desempeno: nivel
     }).select().single();
 
     if(evalErr) throw evalErr;
 
     if(evalData){
-      const det = st.prios.map((r,i)=>{
-        let fdb = null;
-        if(funcsDB?.length){
-          // Buscar por descripción exacta (más robusto que por número)
-          fdb = funcsDB.find(x => x.descripcion === r.f)
-             || funcsDB.find(x => x.numero === r.i+1);
-        }
-        return {
+      const det = funcionesPriorizadas.map((r)=>({
           evaluacion_id: evalData.id,
-          funcion_id: fdb?.id || null,
-          descripcion_funcion: r.f,
-          calificacion: st.evals[i]
-        };
-      });
+          funcion_id: r.funcion_id,
+          descripcion_funcion: r.descripcion_funcion,
+          calificacion: r.calificacion_auto
+        }));
       await db.from('evaluacion_detalle').insert(det);
       st.lastResult.evalId = evalData.id;
       // Bloquear re-evaluación en este dispositivo
