@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SISDEC · Evaluación de Desempeño</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=DM+Serif+Display&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+  --y:#f2c94c;--y-soft:rgba(242,201,76,0.13);--y-border:rgba(242,201,76,0.32);
+  --dark:#1a1f2a;--dark2:#2d3444;--muted:#6b7585;
+  --border:rgba(0,0,0,0.08);--surface:#ffffff;--bg:#f5f3ee;
+  --radius:20px;--radius-sm:14px;
+  --shadow:0 4px 24px rgba(26,31,42,0.07);--shadow-lg:0 12px 40px rgba(26,31,42,0.11);
+  --green:#16a34a;--green-soft:#dcfce7;
+  --red:#dc2626;--red-soft:#fee2e2;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--dark);min-height:100vh;line-height:1.6;}
+body::before{content:'';position:fixed;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse 600px 400px at 10% 0%,rgba(242,201,76,0.14) 0%,transparent 70%),
+             radial-gradient(ellipse 400px 300px at 90% 100%,rgba(242,201,76,0.08) 0%,transparent 70%);}
+
+.wrap{width:min(980px,calc(100% - 32px));margin:0 auto;padding:28px 0 60px;position:relative;z-index:1}
+
+/* HEADER */
+.header{display:flex;align-items:center;gap:18px;padding:20px 26px;background:var(--surface);
+  border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-lg);margin-bottom:24px;}
+.logo-wrap{width:52px;height:52px;border-radius:14px;background:var(--y-soft);border:1px solid var(--y-border);
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:1.4rem;}
+.header-text h1{font-family:'DM Serif Display',serif;font-size:1.4rem;font-weight:400;color:var(--dark)}
+.header-text p{font-size:0.84rem;color:var(--muted);margin-top:1px}
+.header-right{margin-left:auto;display:flex;align-items:center;gap:10px;}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;
+  background:var(--y-soft);border:1px solid var(--y-border);border-radius:999px;
+  font-size:0.8rem;font-weight:600;color:var(--dark2);}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--y);animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+
+/* CENTER */
+.center-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-height:60vh;text-align:center;gap:16px;}
+.big-icon{font-size:3rem;margin-bottom:8px;}
+.spinner{display:inline-block;width:20px;height:20px;border:2px solid rgba(0,0,0,0.1);
+  border-top-color:var(--dark);border-radius:50%;animation:spin 0.7s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* STEPS */
+.steps{display:flex;gap:6px;flex-wrap:wrap;padding:16px 20px;background:var(--surface);
+  border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:22px;
+  box-shadow:var(--shadow);align-items:center;}
+.step{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;
+  font-size:0.84rem;font-weight:500;color:var(--muted);background:rgba(0,0,0,0.03);
+  border:1px solid transparent;transition:all 0.2s;}
+.step.active{background:var(--y-soft);color:var(--dark);border-color:var(--y-border)}
+.step.done{background:#e8f5ee;color:#1a6639;border-color:rgba(26,102,57,0.15)}
+.step-num{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;
+  font-size:0.72rem;font-weight:700;background:rgba(0,0,0,0.06);}
+.step.active .step-num{background:var(--y);color:var(--dark)}
+.step.done .step-num{background:#1a6639;color:#fff}
+.step-sep{flex:1;height:1px;background:var(--border);min-width:16px}
+
+/* CARDS */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);
+  padding:22px;margin-bottom:16px;box-shadow:var(--shadow);}
+.card-title{font-size:1rem;font-weight:600;color:var(--dark);margin-bottom:14px}
+.label{font-size:0.72rem;font-weight:600;color:var(--muted);text-transform:uppercase;
+  letter-spacing:0.12em;margin-bottom:7px;display:block}
+
+/* EMP BADGE */
+.emp-badge{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;
+  background:var(--y-soft);border:1px solid var(--y-border);border-radius:999px;
+  font-size:0.84rem;font-weight:600;color:var(--dark2);margin-bottom:16px;}
+
+/* FORM */
+select,input[type=text]{
+  width:100%;padding:11px 14px;border:1px solid rgba(0,0,0,0.11);border-radius:11px;
+  background:#fff;color:var(--dark);font-size:0.92rem;font-family:'DM Sans',sans-serif;transition:all 0.2s;}
+select:focus,input:focus{outline:none;border-color:var(--y);box-shadow:0 0 0 4px rgba(242,201,76,0.15);}
+
+/* GRID */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 20px;border-radius:11px;
+  border:1px solid transparent;font-size:0.9rem;font-weight:600;font-family:'DM Sans',sans-serif;
+  cursor:pointer;transition:all 0.2s;}
+.btn-primary{background:var(--dark);color:#fff}
+.btn-primary:hover{background:var(--dark2);transform:translateY(-1px);box-shadow:0 8px 20px rgba(26,31,42,0.18)}
+.btn-yellow{background:var(--y);color:var(--dark)}
+.btn-yellow:hover{opacity:0.9;transform:translateY(-1px)}
+.btn-outline{background:#fff;color:var(--dark);border-color:rgba(0,0,0,0.12)}
+.btn-outline:hover{background:rgba(0,0,0,0.03)}
+.btn:disabled{opacity:0.5;cursor:not-allowed;transform:none!important}
+.btn-sm{padding:7px 13px;font-size:0.82rem;border-radius:9px;}
+
+/* ALERTS */
+.alert{display:flex;align-items:flex-start;gap:10px;padding:12px 16px;border-radius:11px;
+  font-size:0.88rem;margin-bottom:14px;background:var(--y-soft);border:1px solid var(--y-border);color:var(--dark2);}
+.alert-success{background:var(--green-soft);border-color:rgba(22,163,74,0.2);color:#14532d}
+.alert-error{background:var(--red-soft);border-color:rgba(220,38,38,0.2);color:var(--red)}
+.alert-info{background:#eff6ff;border-color:rgba(29,78,216,0.18);color:#1e3a8a}
+
+/* ROL SELECTOR */
+.rol-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px}
+.rol-card{padding:16px 18px;border:2px solid var(--border);border-radius:14px;background:#fff;
+  cursor:pointer;transition:all 0.2s;}
+.rol-card:hover{border-color:var(--y);background:var(--y-soft)}
+.rol-card.selected{border-color:var(--dark);background:var(--dark);color:#fff}
+.rol-card .rol-icon{font-size:1.6rem;margin-bottom:6px}
+.rol-card .rol-name{font-size:0.88rem;font-weight:700}
+.rol-card .rol-desc{font-size:0.75rem;opacity:0.6;margin-top:2px}
+.rol-card.selected .rol-desc{opacity:0.7}
+
+/* COLAB GRID */
+.colab-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.colab-card{padding:12px;border:2px solid var(--border);border-radius:12px;background:#fff;
+  cursor:pointer;transition:all 0.2s;text-align:center;}
+.colab-card:hover{border-color:var(--y)}
+.colab-card.selected{border-color:var(--dark);background:var(--dark);color:#fff}
+.colab-card .cc-num{font-size:1.4rem;font-weight:700;line-height:1}
+.colab-card .cc-lbl{font-size:0.72rem;margin-top:4px;opacity:0.65}
+.colab-card.selected .cc-lbl{opacity:0.75}
+
+/* EVAL ROWS */
+.eval-row{padding:14px 0;border-bottom:1px solid rgba(0,0,0,0.05);}
+.eval-row:last-child{border-bottom:none}
+.eval-row .fn-text{font-size:0.9rem;line-height:1.5;margin-bottom:10px;color:var(--dark)}
+.radio-group{display:flex;gap:4px;flex-wrap:wrap}
+.radio-group label{display:flex;flex-direction:column;align-items:center;gap:2px;
+  padding:7px 10px;border:1.5px solid var(--border);border-radius:10px;cursor:pointer;
+  transition:all 0.15s;background:#fff;min-width:56px;text-align:center;}
+.radio-group label:hover{border-color:var(--y);background:var(--y-soft)}
+.radio-group input[type=radio]{display:none}
+.radio-group input[type=radio]:checked + .r-val{color:#fff}
+.radio-group label:has(input:checked){background:var(--dark);border-color:var(--dark);color:#fff}
+.r-val{font-size:1.1rem;font-weight:700;color:var(--dark);line-height:1}
+.r-lbl{font-size:0.66rem;color:var(--muted);line-height:1.2;max-width:52px}
+label:has(input:checked) .r-val,label:has(input:checked) .r-lbl{color:#fff}
+
+/* PROGRESS BAR */
+.progress-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);
+  padding:14px 18px;margin-bottom:16px;box-shadow:var(--shadow);}
+.progress-bar{height:8px;background:rgba(0,0,0,0.06);border-radius:999px;overflow:hidden;margin-top:8px}
+.progress-fill{height:100%;background:var(--dark);border-radius:999px;transition:width 0.4s ease}
+
+/* BADGE */
+.badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;
+  font-size:0.78rem;font-weight:700;}
+.badge-green{background:var(--green-soft);color:var(--green)}
+.badge-amber{background:#fff4d6;color:#8a5a00}
+.badge-red{background:var(--red-soft);color:var(--red)}
+.badge-blue{background:#eff6ff;color:#1d4ed8}
+
+/* SUCCESS SCREEN */
+.success-wrap{text-align:center;padding:40px 24px;}
+.success-icon{width:68px;height:68px;border-radius:50%;background:var(--green-soft);
+  display:flex;align-items:center;justify-content:center;margin:0 auto 18px;font-size:1.8rem;}
+.result-boxes{display:inline-flex;border:1px solid var(--border);border-radius:14px;overflow:hidden;margin:20px 0}
+.result-box{padding:16px 22px;text-align:center;border-right:1px solid var(--border);}
+.result-box:last-child{border-right:none}
+.result-box .rb-val{font-size:1.8rem;font-weight:700;color:var(--dark);line-height:1}
+.result-box .rb-lbl{font-size:0.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-top:4px}
+
+/* ROL TIPO LABEL */
+.tipo-lbl{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;
+  font-size:0.78rem;font-weight:700;background:rgba(26,31,42,0.08);color:var(--dark2);}
+
+@media(max-width:680px){
+  .grid2{grid-template-columns:1fr}
+  .rol-grid{grid-template-columns:1fr 1fr}
+  .colab-grid{grid-template-columns:repeat(2,1fr)}
+  .radio-group{gap:3px}
+  .radio-group label{min-width:46px;padding:6px 8px}
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="header">
+    <div class="logo-wrap">📝</div>
+    <div class="header-text">
+      <h1>Evaluación de Desempeño</h1>
+      <p id="header-empresa-name">Cargando empresa…</p>
+    </div>
+    <div class="header-right">
+      <div class="pill"><span class="dot"></span>SISDEC</div>
+    </div>
+  </div>
+
+  <div id="app-root">
+    <div class="center-screen">
+      <div class="spinner" style="width:32px;height:32px;border-width:3px"></div>
+      <p style="color:var(--muted)">Cargando…</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const SUPA_URL = 'https://dypwvxpzrqtfbqtklswy.supabase.co';
+const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR5cHd2eHB6cnF0ZmJxdGtsc3d5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDM1MzEyMzgsImV4cCI6MjA1OTEwNzIzOH0.GF6JqGGCLa7kcVNV3kLYKZxFMtIF7MJiOVH5NimQyYM';
+const db = supabase.createClient(SUPA_URL, SUPA_KEY);
+
+/* ─── ESCALA ─── */
+const ESCALA = [
+  {v:2,  l:'Nunca'},
+  {v:4,  l:'Esporádico'},
+  {v:6,  l:'Con frec.'},
+  {v:8,  l:'Siempre'},
+  {v:10, l:'Supera'}
+];
+
+function nivelInfo(p){
+  if(p>=9) return {nivel:'Desempeño sobresaliente',color:'#1a6639'};
+  if(p>=7) return {nivel:'Desempeño bueno',color:'#3b6d11'};
+  if(p>=5) return {nivel:'Desempeño regular',color:'#8a5a00'};
+  return {nivel:'Requiere mejora',color:'#8b2020'};
+}
+
+/* ─── ESTADO ─── */
+let empresa = null;
+let cargosDisponibles = [];
+let st = {
+  step: 0,
+  evaluadorNombre: '',
+  empleadoNombre: '',
+  cargo: null,   // {id, nombre}
+  rol: '',       // 'jefe' | 'colaborador1' | 'colaborador2' | 'colaborador3' | 'colaborador4'
+  prios: [],     // [{f, idx, avgTotal}]
+  evals: {},     // {prio_index: score}
+  lastResult: null
+};
+
+/* ─── INIT ─── */
+async function init(){
+  const params = new URLSearchParams(window.location.search);
+  const token  = params.get('empresa') || params.get('e');
+  if(!token){ showError('Link inválido', 'Este enlace no tiene un identificador de empresa.'); return; }
+
+  try{
+    const {data, error} = await db.from('empresas').select('*').eq('token_acceso', token).single();
+    if(error || !data){ showError('Empresa no encontrada','El enlace no corresponde a ninguna empresa registrada.'); return; }
+    empresa = data;
+    document.getElementById('header-empresa-name').textContent = data.nombre;
+
+    // Pre-cargar params URL
+    const pEmpleado = params.get('empleado') || params.get('nombre');
+    const pCargoId  = params.get('cargo_id') || params.get('cargo');
+    if(pEmpleado) st.empleadoNombre = decodeURIComponent(pEmpleado);
+
+    if(pCargoId){
+      const {data:c} = await db.from('cargos').select('id, nombre').eq('id', pCargoId).single();
+      if(c) st.cargo = c;
+    }
+
+    // Cargar cargos disponibles si no hay cargo en URL
+    if(!st.cargo){
+      const {data:cargs} = await db.from('cargos')
+        .select('id, nombre')
+        .or(`es_global.eq.true,empresa_id.eq.${empresa.id}`)
+        .order('nombre');
+      cargosDisponibles = cargs || [];
+    }
+
+    showStep(0);
+  } catch(e){
+    showError('Error de conexión','No se pudo conectar con el servidor.');
+  }
+}
+
+/* ─── ERROR ─── */
+function showError(titulo, msg){
+  document.getElementById('app-root').innerHTML = `
+    <div class="center-screen">
+      <div class="big-icon">⚠️</div>
+      <h2 style="font-family:'DM Serif Display',serif;font-size:1.6rem">${titulo}</h2>
+      <p style="color:var(--muted);max-width:400px;font-size:0.9rem">${msg}</p>
+    </div>`;
+}
+
+/* ─── STEPS ─── */
+const STEP_LABELS = ['Identificación','Evaluar funciones','Resultado'];
+function stepsHTML(cur){
+  let h = '<div class="steps">';
+  STEP_LABELS.forEach((s,i)=>{
+    const cls = i<cur?'step done':i===cur?'step active':'step';
+    h += `<div class="${cls}"><span class="step-num">${i<cur?'✓':i+1}</span>${s}</div>`;
+    if(i<STEP_LABELS.length-1) h += '<div class="step-sep"></div>';
+  });
+  return h+'</div>';
+}
+function empBadge(){ return `<div class="emp-badge">🏢 ${esc(empresa.nombre)}</div>`; }
+function showStep(n){ st.step=n; render(); }
+function render(){
+  const root = document.getElementById('app-root');
+  if(st.step===0) root.innerHTML = renderStep0();
+  else if(st.step===1) root.innerHTML = renderStep1();
+  else if(st.step===2) root.innerHTML = renderStep2();
+}
+
+/* ─── PASO 0: IDENTIFICACIÓN ─── */
+function renderStep0(){
+  /* Selector de cargo si no viene en URL */
+  let cargoBlock = '';
+  if(st.cargo){
+    cargoBlock = `<div>
+      <span class="label">Cargo del empleado</span>
+      <div style="padding:11px 14px;background:var(--y-soft);border:1px solid var(--y-border);border-radius:11px;font-weight:600">${esc(st.cargo.nombre)}</div>
+    </div>`;
+  } else {
+    const opts = cargosDisponibles.map(c=>`<option value="${c.id}">${esc(c.nombre)}</option>`).join('');
+    cargoBlock = `<div>
+      <span class="label">Cargo del empleado *</span>
+      <select id="sel-cargo"><option value="">— Seleccionar cargo —</option>${opts}</select>
+    </div>`;
+  }
+
+  return `
+    ${stepsHTML(0)}
+    ${empBadge()}
+    <div class="card">
+      <div class="card-title">¿Quién eres y a quién evalúas?</div>
+      <div class="grid2" style="margin-bottom:16px">
+        <div>
+          <span class="label">Tu nombre completo *</span>
+          <input type="text" id="inp-evaluador" placeholder="Ej: Carlos Pérez" value="${esc(st.evaluadorNombre)}"/>
+        </div>
+        <div>
+          <span class="label">Nombre del empleado evaluado *</span>
+          <input type="text" id="inp-empleado" placeholder="Ej: Ana Torres" value="${esc(st.empleadoNombre)}"/>
+        </div>
+        ${cargoBlock}
+      </div>
+
+      <div>
+        <span class="label" style="margin-bottom:12px">Tu rol en esta evaluación *</span>
+        <div class="rol-grid">
+          <div class="rol-card ${st.rol==='jefe'?'selected':''}" onclick="setRol('jefe')">
+            <div class="rol-icon">👔</div>
+            <div class="rol-name">Jefe directo</div>
+            <div class="rol-desc">Supervisor inmediato</div>
+          </div>
+          <div class="rol-card ${st.rol.startsWith('colaborador')?'selected':''}" onclick="toggleColabs()">
+            <div class="rol-icon">🤝</div>
+            <div class="rol-name">Colaborador / Par</div>
+            <div class="rol-desc">Compañero de trabajo</div>
+          </div>
+        </div>
+        <div id="colab-nums" style="display:${st.rol.startsWith('colaborador')?'block':'none'};margin-top:10px">
+          <span class="label" style="margin-bottom:8px">¿Eres el colaborador número…?</span>
+          <div class="colab-grid">
+            ${[1,2,3,4].map(n=>`
+              <div class="colab-card ${st.rol==='colaborador'+n?'selected':''}" onclick="setRol('colaborador${n}')">
+                <div class="cc-num">${n}</div>
+                <div class="cc-lbl">Colaborador ${n}</div>
+              </div>`).join('')}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="alert alert-info">
+      <span>ℹ️</span>
+      <span>Evaluarás las funciones más importantes del empleado según su desempeño real en el período. Escala del <strong>2 al 10</strong>.</span>
+    </div>
+
+    <button class="btn btn-primary" onclick="confirmarIdentificacion()">Continuar → Evaluar funciones</button>`;
+}
+
+function toggleColabs(){
+  if(!st.rol.startsWith('colaborador')) setRol('colaborador1');
+  const el = document.getElementById('colab-nums');
+  if(el) el.style.display = 'block';
+  // Marcar tarjeta de colaborador
+  document.querySelectorAll('.rol-card').forEach((c,i)=>{
+    c.classList.toggle('selected', i===1);
+  });
+}
+
+function setRol(r){
+  st.rol = r;
+  render();
+}
+
+async function confirmarIdentificacion(){
+  const ev = document.getElementById('inp-evaluador')?.value.trim();
+  const em = document.getElementById('inp-empleado')?.value.trim();
+  const cs = document.getElementById('sel-cargo')?.value || st.cargo?.id;
+
+  if(!ev){ alert('Ingresa tu nombre completo.'); return; }
+  if(!em){ alert('Ingresa el nombre del empleado a evaluar.'); return; }
+  if(!cs){ alert('Selecciona un cargo.'); return; }
+  if(!st.rol){ alert('Selecciona tu rol (jefe o colaborador).'); return; }
+
+  st.evaluadorNombre = ev;
+  st.empleadoNombre  = em;
+
+  if(!st.cargo){
+    const c = cargosDisponibles.find(x=>x.id===cs);
+    st.cargo = {id: cs, nombre: c?.nombre || ''};
+  }
+
+  // Verificar si ya existe esta evaluación
+  try{
+    const {data: yaExiste} = await db.from('evaluaciones')
+      .select('id')
+      .eq('empresa_id', empresa.id)
+      .ilike('nombre_empleado', em)
+      .eq('tipo', st.rol)
+      .maybeSingle();
+    if(yaExiste){
+      if(!confirm(`Ya existe una evaluación de tipo "${rolLabel(st.rol)}" para ${em}.\n\n¿Continuar de todas formas y crear otra?`)) return;
+    }
+  } catch(e){}
+
+  // Cargar funciones priorizadas
+  await cargarFunciones();
+  showStep(1);
+}
+
+/* ─── CARGA DE FUNCIONES PRIORIZADAS ─── */
+async function cargarFunciones(){
+  st.prios = [];
+  st.evals = {};
+
+  // 1) Intentar desde calificacion_funciones (averaged priorities)
+  try{
+    const {data: rows} = await db.from('calificacion_funciones')
+      .select('calificaciones')
+      .eq('empresa_id', empresa.id)
+      .eq('cargo_id', st.cargo.id)
+      .ilike('empleado_nombre', st.empleadoNombre);
+
+    if(rows && rows.length > 0){
+      const funcMap = {};
+      rows.forEach(row=>{
+        (row.calificaciones||[]).forEach(c=>{
+          if(!funcMap[c.idx]) funcMap[c.idx]={f:c.funcion||'', totals:[]};
+          if(c.total > 0) funcMap[c.idx].totals.push(c.total);
+        });
+      });
+
+      const resultados = Object.entries(funcMap)
+        .map(([idx,v])=>({
+          idx: parseInt(idx),
+          f: v.f,
+          avgTotal: v.totals.length ? v.totals.reduce((a,b)=>a+b,0)/v.totals.length : 0
+        }))
+        .filter(r=>r.avgTotal>0)
+        .sort((a,b)=>b.avgTotal-a.avgTotal);
+
+      if(resultados.length > 0){
+        const n = Math.min(resultados.length, Math.max(5, Math.ceil(resultados.length*0.6)));
+        st.prios = resultados.slice(0, n);
+        return;
+      }
+    }
+  } catch(e){}
+
+  // 2) Fallback: todas las funciones del cargo
+  try{
+    const {data: funcs} = await db.from('funciones')
+      .select('numero, descripcion')
+      .eq('cargo_id', st.cargo.id)
+      .order('numero');
+    st.prios = (funcs||[]).map(f=>({idx:f.numero-1, f:f.descripcion, avgTotal:0}));
+  } catch(e){}
+
+  if(!st.prios.length){
+    // Último recurso: mostrar error
+    alert('No se encontraron funciones para este cargo. Verifica que estén registradas.');
+  }
+}
+
+/* ─── PASO 1: CALIFICAR FUNCIONES ─── */
+function renderStep1(){
+  if(!st.prios.length){
+    return `${stepsHTML(1)}${empBadge()}
+      <div class="alert alert-error"><span>⚠️</span><span>No se encontraron funciones priorizadas para este empleado y cargo. Asegúrate de que se haya completado la calificación de funciones primero.</span></div>
+      <button class="btn btn-outline" onclick="showStep(0)">← Volver</button>`;
+  }
+
+  const calificadas = Object.keys(st.evals).length;
+  const total = st.prios.length;
+  const pct = Math.round((calificadas/total)*100);
+
+  const rows = st.prios.map((r,i)=>{
+    const cur = st.evals[i];
+    const opts = ESCALA.map(e=>`
+      <label>
+        <input type="radio" name="ev-${i}" value="${e.v}" ${cur===e.v?'checked':''} onchange="setEval(${i},${e.v})">
+        <span class="r-val">${e.v}</span>
+        <span class="r-lbl">${e.l}</span>
+      </label>`).join('');
+
+    return `<div class="eval-row" id="evrow-${i}">
+      <div class="fn-text"><strong>${i+1}.</strong> ${esc(r.f)}</div>
+      <div class="radio-group">${opts}</div>
+    </div>`;
+  }).join('');
+
+  return `
+    ${stepsHTML(1)}
+    ${empBadge()}
+
+    <div class="card" style="padding:14px 20px;margin-bottom:16px">
+      <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:center">
+        <div>
+          <span class="label" style="margin-bottom:2px">Empleado evaluado</span>
+          <div style="font-weight:600">${esc(st.empleadoNombre)}</div>
+        </div>
+        <div>
+          <span class="label" style="margin-bottom:2px">Cargo</span>
+          <div style="font-weight:600">${esc(st.cargo?.nombre||'')}</div>
+        </div>
+        <div>
+          <span class="label" style="margin-bottom:2px">Evaluador</span>
+          <div style="font-weight:600">${esc(st.evaluadorNombre)}</div>
+        </div>
+        <div>
+          <span class="label" style="margin-bottom:2px">Rol</span>
+          <div class="tipo-lbl">${rolEmoji(st.rol)} ${rolLabel(st.rol)}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="progress-wrap">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span style="font-size:0.82rem;color:var(--muted);font-weight:500">${calificadas} de ${total} funciones calificadas</span>
+        <span style="font-size:0.82rem;font-weight:700;color:${pct===100?'var(--green)':'var(--dark)'}" id="pct-lbl">${pct}%</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="prog-fill" style="width:${pct}%"></div></div>
+    </div>
+
+    <div class="alert" style="background:rgba(99,102,241,0.07);border-color:rgba(99,102,241,0.2);color:#4338ca;margin-bottom:14px">
+      <span>📐</span>
+      <span>Funciones priorizadas: las <strong>${total}</strong> más relevantes según calificación del período.</span>
+    </div>
+
+    <div class="card" style="padding:18px 22px">
+      ${rows}
+    </div>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn btn-outline" onclick="showStep(0)">← Atrás</button>
+      <button class="btn btn-primary" onclick="calcularResultado()">Ver resultado →</button>
+    </div>`;
+}
+
+function setEval(idx, val){
+  st.evals[idx] = val;
+  // Actualizar barra de progreso
+  const calificadas = Object.keys(st.evals).length;
+  const pct = Math.round((calificadas/st.prios.length)*100);
+  const fill = document.getElementById('prog-fill');
+  const lbl  = document.getElementById('pct-lbl');
+  if(fill) fill.style.width = pct+'%';
+  if(lbl){ lbl.textContent = pct+'%'; lbl.style.color = pct===100?'var(--green)':'var(--dark)'; }
+  // Highlight fila completada
+  const row = document.getElementById('evrow-'+idx);
+  if(row) row.style.background = 'rgba(22,163,74,0.03)';
+}
+
+function calcularResultado(){
+  const faltantes = st.prios.filter((_,i)=>!st.evals[i]);
+  if(faltantes.length > 0){
+    if(!confirm(`Faltan ${faltantes.length} función(es) por calificar.\n¿Continuar de todas formas?`)) return;
+  }
+  const vals = st.prios.map((_,i)=>st.evals[i]||0).filter(v=>v>0);
+  const prom = vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : 0;
+  const {nivel, color} = nivelInfo(prom);
+  st.lastResult = {prom, nivel, color, vals};
+  showStep(2);
+}
+
+/* ─── PASO 2: RESULTADO + GUARDAR ─── */
+function renderStep2(){
+  const r = st.lastResult;
+  const rows = st.prios.map((p,i)=>{
+    const v = st.evals[i];
+    const colV = !v?'#bbb':v>=8?'#1a6639':v>=6?'#8a5a00':'#8b2020';
+    return `<tr>
+      <td style="font-size:0.86rem">${i+1}. ${esc(p.f)}</td>
+      <td style="text-align:center;font-size:1.1rem;font-weight:700;color:${colV}">${v||'—'}</td>
+    </tr>`;
+  }).join('');
+
+  return `
+    ${stepsHTML(2)}
+    ${empBadge()}
+
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:16px">
+      <div class="card" style="padding:18px;margin:0;text-align:center">
+        <div style="font-size:2.4rem;font-weight:700;color:${r.color};line-height:1">${r.prom.toFixed(1)}</div>
+        <div style="font-size:0.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-top:4px">Promedio</div>
+        <div style="font-size:0.82rem;font-weight:600;color:${r.color};margin-top:4px">${r.nivel}</div>
+      </div>
+      <div class="card" style="padding:18px;margin:0;text-align:center">
+        <div style="font-size:2.4rem;font-weight:700;color:var(--dark);line-height:1">${st.prios.length}</div>
+        <div style="font-size:0.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-top:4px">Funciones evaluadas</div>
+      </div>
+      <div class="card" style="padding:18px;margin:0;text-align:center">
+        <div style="font-size:1.1rem;font-weight:700;color:var(--dark);margin-top:4px">${rolEmoji(st.rol)}<br>${rolLabel(st.rol)}</div>
+        <div style="font-size:0.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-top:4px">Tipo evaluador</div>
+      </div>
+    </div>
+
+    <div class="card" style="padding:0;overflow:hidden;margin-bottom:16px">
+      <div style="padding:14px 18px;border-bottom:1px solid var(--border);background:rgba(0,0,0,0.02)">
+        <span style="font-size:0.78rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em">Detalle de calificaciones</span>
+      </div>
+      <div style="overflow-x:auto">
+        <table style="width:100%;border-collapse:collapse">
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="alert alert-info" style="margin-bottom:16px">
+      <span>💡</span>
+      <span>Al guardar, esta evaluación quedará registrada como <strong>${rolLabel(st.rol)}</strong> de <strong>${esc(st.empleadoNombre)}</strong>. El sistema consolidará los resultados cuando todos los evaluadores completen el proceso.</span>
+    </div>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn btn-outline" onclick="showStep(1)">← Atrás</button>
+      <button class="btn btn-yellow" id="btn-guardar" onclick="guardar()">💾 Guardar evaluación</button>
+    </div>`;
+}
+
+/* ─── GUARDAR ─── */
+async function guardar(){
+  const btn = document.getElementById('btn-guardar');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Guardando…';
+
+  const r = st.lastResult;
+  const vals = st.prios.map((_,i)=>st.evals[i]||0).filter(v=>v>0);
+  const prom = vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : 0;
+
+  try{
+    // Insertar cabecera en evaluaciones con tipo
+    const {data: evalData, error: err1} = await db.from('evaluaciones').insert({
+      empresa_id       : empresa.id,
+      cargo_id         : st.cargo.id,
+      nombre_empleado  : st.empleadoNombre,
+      nombre_evaluador : st.evaluadorNombre,
+      tipo             : st.rol,
+      promedio         : parseFloat(prom.toFixed(2)),
+      nivel_desempeno  : r.nivel
+    }).select().single();
+    if(err1) throw err1;
+
+    // Insertar detalle
+    const detalles = st.prios.map((p,i)=>({
+      evaluacion_id      : evalData.id,
+      funcion_id         : null,
+      descripcion_funcion: p.f,
+      calificacion       : st.evals[i] || 0
+    }));
+    await db.from('evaluacion_detalle').insert(detalles);
+
+    mostrarExito(prom, r.nivel, r.color);
+  } catch(e){
+    btn.disabled = false;
+    btn.innerHTML = '💾 Guardar evaluación';
+    alert('Error al guardar: ' + e.message);
+  }
+}
+
+function mostrarExito(prom, nivel, color){
+  document.getElementById('app-root').innerHTML = `
+    <div class="card">
+      <div class="success-wrap">
+        <div class="success-icon">✅</div>
+        <h2 style="font-family:'DM Serif Display',serif;font-size:1.8rem;color:var(--dark);margin-bottom:8px">Evaluación guardada</h2>
+        <p style="color:var(--muted);font-size:0.95rem;max-width:440px;margin:0 auto 20px">
+          La evaluación de desempeño de <strong>${esc(st.empleadoNombre)}</strong> fue registrada correctamente como <strong>${rolLabel(st.rol)}</strong>.
+        </p>
+        <div class="result-boxes">
+          <div class="result-box">
+            <div class="rb-val" style="color:${color}">${prom.toFixed(1)}</div>
+            <div class="rb-lbl">Promedio</div>
+          </div>
+          <div class="result-box">
+            <div class="rb-val" style="font-size:1rem;color:${color}">${nivel}</div>
+            <div class="rb-lbl">Nivel</div>
+          </div>
+          <div class="result-box">
+            <div class="rb-val" style="font-size:1rem">${rolEmoji(st.rol)}</div>
+            <div class="rb-lbl">${rolLabel(st.rol)}</div>
+          </div>
+        </div>
+        <button class="btn btn-outline" onclick="location.reload()">+ Nueva evaluación</button>
+      </div>
+    </div>`;
+}
+
+/* ─── HELPERS ─── */
+function rolLabel(r){
+  if(r==='jefe') return 'Jefe directo';
+  if(r==='colaborador1') return 'Colaborador 1';
+  if(r==='colaborador2') return 'Colaborador 2';
+  if(r==='colaborador3') return 'Colaborador 3';
+  if(r==='colaborador4') return 'Colaborador 4';
+  return r;
+}
+function rolEmoji(r){ return r==='jefe' ? '👔' : '🤝'; }
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+init();
+</script>
+</body>
+</html>

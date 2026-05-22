@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SISDEC · Calificación de Funciones</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=DM+Serif+Display&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+  --y:#f2c94c;--y-soft:rgba(242,201,76,0.13);--y-border:rgba(242,201,76,0.32);
+  --dark:#1a1f2a;--dark2:#2d3444;--muted:#6b7585;
+  --border:rgba(0,0,0,0.08);--surface:#ffffff;--bg:#f5f3ee;
+  --radius:20px;--radius-sm:14px;
+  --shadow:0 4px 24px rgba(26,31,42,0.07);--shadow-lg:0 12px 40px rgba(26,31,42,0.11);
+  --green:#16a34a;--green-soft:#dcfce7;
+  --red:#dc2626;--red-soft:#fee2e2;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--dark);min-height:100vh;line-height:1.6;}
+body::before{content:'';position:fixed;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse 600px 400px at 10% 0%,rgba(242,201,76,0.14) 0%,transparent 70%),
+             radial-gradient(ellipse 400px 300px at 90% 100%,rgba(242,201,76,0.08) 0%,transparent 70%);}
+
+.wrap{width:min(980px,calc(100% - 32px));margin:0 auto;padding:28px 0 60px;position:relative;z-index:1}
+
+/* HEADER */
+.header{display:flex;align-items:center;gap:18px;padding:20px 26px;background:var(--surface);
+  border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-lg);margin-bottom:24px;}
+.logo-wrap{width:52px;height:52px;border-radius:14px;background:var(--y-soft);border:1px solid var(--y-border);
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:1.4rem;}
+.header-text h1{font-family:'DM Serif Display',serif;font-size:1.4rem;font-weight:400;color:var(--dark)}
+.header-text p{font-size:0.84rem;color:var(--muted);margin-top:1px}
+.header-right{margin-left:auto;display:flex;align-items:center;gap:10px;}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;
+  background:var(--y-soft);border:1px solid var(--y-border);border-radius:999px;
+  font-size:0.8rem;font-weight:600;color:var(--dark2);}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--y);animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+
+/* CENTER */
+.center-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-height:60vh;text-align:center;gap:16px;}
+.big-icon{font-size:3rem;margin-bottom:8px;}
+.spinner{display:inline-block;width:20px;height:20px;border:2px solid rgba(0,0,0,0.1);
+  border-top-color:var(--dark);border-radius:50%;animation:spin 0.7s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* STEPS */
+.steps{display:flex;gap:6px;flex-wrap:wrap;padding:16px 20px;background:var(--surface);
+  border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:22px;
+  box-shadow:var(--shadow);align-items:center;}
+.step{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;
+  font-size:0.84rem;font-weight:500;color:var(--muted);background:rgba(0,0,0,0.03);
+  border:1px solid transparent;transition:all 0.2s;}
+.step.active{background:var(--y-soft);color:var(--dark);border-color:var(--y-border)}
+.step.done{background:#e8f5ee;color:#1a6639;border-color:rgba(26,102,57,0.15)}
+.step-num{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;
+  font-size:0.72rem;font-weight:700;background:rgba(0,0,0,0.06);}
+.step.active .step-num{background:var(--y);color:var(--dark)}
+.step.done .step-num{background:#1a6639;color:#fff}
+.step-sep{flex:1;height:1px;background:var(--border);min-width:16px}
+
+/* CARDS */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);
+  padding:22px;margin-bottom:16px;box-shadow:var(--shadow);}
+.card-title{font-size:1rem;font-weight:600;color:var(--dark);margin-bottom:14px}
+.label{font-size:0.72rem;font-weight:600;color:var(--muted);text-transform:uppercase;
+  letter-spacing:0.12em;margin-bottom:7px;display:block}
+
+/* EMP BADGE */
+.emp-badge{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;
+  background:var(--y-soft);border:1px solid var(--y-border);border-radius:999px;
+  font-size:0.86rem;font-weight:600;color:var(--dark2);margin-bottom:16px;}
+
+/* FORM INPUTS */
+select,input[type=text]{
+  width:100%;padding:11px 14px;border:1px solid rgba(0,0,0,0.11);border-radius:11px;
+  background:#fff;color:var(--dark);font-size:0.92rem;font-family:'DM Sans',sans-serif;transition:all 0.2s;}
+select:focus,input:focus{outline:none;border-color:var(--y);box-shadow:0 0 0 4px rgba(242,201,76,0.15);}
+
+/* GRID */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 20px;border-radius:11px;
+  border:1px solid transparent;font-size:0.9rem;font-weight:600;font-family:'DM Sans',sans-serif;
+  cursor:pointer;transition:all 0.2s;}
+.btn-primary{background:var(--dark);color:#fff}
+.btn-primary:hover{background:var(--dark2);transform:translateY(-1px);box-shadow:0 8px 20px rgba(26,31,42,0.18)}
+.btn-yellow{background:var(--y);color:var(--dark)}
+.btn-yellow:hover{opacity:0.9;transform:translateY(-1px)}
+.btn-outline{background:#fff;color:var(--dark);border-color:rgba(0,0,0,0.12)}
+.btn-outline:hover{background:rgba(0,0,0,0.03)}
+.btn:disabled{opacity:0.5;cursor:not-allowed;transform:none!important}
+
+/* ALERTS */
+.alert{display:flex;align-items:flex-start;gap:10px;padding:12px 16px;border-radius:11px;
+  font-size:0.88rem;margin-bottom:14px;background:var(--y-soft);border:1px solid var(--y-border);color:var(--dark2);}
+.alert-success{background:var(--green-soft);border-color:rgba(22,163,74,0.2);color:#14532d}
+.alert-error{background:var(--red-soft);border-color:rgba(220,38,38,0.2);color:var(--red)}
+.alert-info{background:#eff6ff;border-color:rgba(29,78,216,0.18);color:#1e3a8a}
+
+/* ROL SELECTOR */
+.rol-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px}
+.rol-card{padding:18px;border:2px solid var(--border);border-radius:14px;background:#fff;
+  cursor:pointer;transition:all 0.2s;text-align:center;}
+.rol-card:hover{border-color:var(--y);background:var(--y-soft)}
+.rol-card.selected{border-color:var(--dark);background:var(--dark);color:#fff}
+.rol-card .rol-icon{font-size:2rem;margin-bottom:8px}
+.rol-card .rol-name{font-size:0.95rem;font-weight:700}
+.rol-card .rol-desc{font-size:0.78rem;opacity:0.65;margin-top:3px}
+.rol-card.selected .rol-desc{opacity:0.7}
+
+/* BADGE */
+.badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;
+  font-size:0.78rem;font-weight:700;}
+.badge-green{background:var(--green-soft);color:var(--green)}
+.badge-amber{background:#fff4d6;color:#8a5a00}
+.badge-red{background:var(--red-soft);color:var(--red)}
+.badge-pass{background:#e8f5ee;color:#1a6639}
+
+/* TABLA DE FUNCIONES */
+.func-table{width:100%;border-collapse:collapse;}
+.func-table th{font-size:0.7rem;font-weight:700;color:var(--muted);text-transform:uppercase;
+  letter-spacing:0.08em;padding:11px 12px;text-align:left;border-bottom:2px solid var(--border);
+  background:rgba(0,0,0,0.02);white-space:nowrap;}
+.func-table td{padding:10px 12px;border-bottom:1px solid rgba(0,0,0,0.04);vertical-align:middle;}
+.func-table tr:last-child td{border-bottom:none}
+.func-table tr:hover td{background:rgba(242,201,76,0.04)}
+.func-table select{padding:7px 10px;font-size:0.83rem;border-radius:9px;width:100%;min-width:148px;}
+.total-cell{text-align:center;font-size:1rem;font-weight:700;min-width:48px;}
+
+/* PRIORIDAD TABLA */
+.prio-table{width:100%;border-collapse:collapse;}
+.prio-table th{font-size:0.7rem;font-weight:700;color:var(--muted);text-transform:uppercase;
+  letter-spacing:0.08em;padding:10px 14px;text-align:left;border-bottom:2px solid var(--border);
+  background:rgba(0,0,0,0.02);}
+.prio-table td{padding:11px 14px;border-bottom:1px solid rgba(0,0,0,0.04);font-size:0.88rem;vertical-align:middle;}
+.prio-table tr:last-child td{border-bottom:none}
+
+/* SUCCESS SCREEN */
+.success-wrap{text-align:center;padding:48px 24px;}
+.success-icon{width:72px;height:72px;border-radius:50%;background:var(--green-soft);
+  display:flex;align-items:center;justify-content:center;margin:0 auto 20px;font-size:2rem;}
+
+@media(max-width:680px){
+  .grid2{grid-template-columns:1fr}
+  .rol-grid{grid-template-columns:1fr}
+  .func-table th:nth-child(n+3):nth-child(-n+4),.func-table td:nth-child(n+3):nth-child(-n+4){display:none}
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <!-- HEADER -->
+  <div class="header">
+    <div class="logo-wrap">📋</div>
+    <div class="header-text">
+      <h1>Calificación de Funciones</h1>
+      <p id="header-empresa-name">Cargando empresa…</p>
+    </div>
+    <div class="header-right">
+      <div class="pill"><span class="dot"></span>SISDEC</div>
+    </div>
+  </div>
+
+  <!-- CONTENIDO DINÁMICO -->
+  <div id="app-root">
+    <div class="center-screen">
+      <div class="spinner" style="width:32px;height:32px;border-width:3px"></div>
+      <p style="color:var(--muted)">Cargando…</p>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ─── SUPABASE ─── */
+const SUPA_URL = 'https://dypwvxpzrqtfbqtklswy.supabase.co';
+const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR5cHd2eHB6cnF0ZmJxdGtsc3d5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDM1MzEyMzgsImV4cCI6MjA1OTEwNzIzOH0.GF6JqGGCLa7kcVNV3kLYKZxFMtIF7MJiOVH5NimQyYM';
+const db = supabase.createClient(SUPA_URL, SUPA_KEY);
+
+/* ─── ESCALAS ─── */
+const OPC = {
+  frecuencia:[
+    {v:1,l:'Otra (bi/trim/sem)'},
+    {v:2,l:'Mensual'},
+    {v:3,l:'Quincenal'},
+    {v:4,l:'Semanal'},
+    {v:5,l:'Diaria'}
+  ],
+  consecuencia:[
+    {v:1,l:'Sin trascendencia'},
+    {v:2,l:'Menores (mismo puesto)'},
+    {v:3,l:'Considerables (otros)'},
+    {v:4,l:'Graves (área/proceso)'},
+    {v:5,l:'Muy graves (toda org.)'}
+  ],
+  complejidad:[
+    {v:1,l:'Mínima'},
+    {v:2,l:'Baja'},
+    {v:3,l:'Moderada'},
+    {v:4,l:'Compleja'},
+    {v:5,l:'Muy compleja'}
+  ]
+};
+
+/* ─── ESTADO ─── */
+let empresa = null;
+let cargosDisponibles = [];
+let st = {
+  step: 0,
+  cargoId: null,
+  cargoNombre: '',
+  funciones: [],
+  evaluadorNombre: '',
+  empleadoNombre: '',
+  rol: '',          // 'jefe' | 'colaborador'
+  califs: {}        // {idx: {frecuencia, consecuencia, complejidad}}
+};
+
+/* ─── INIT ─── */
+async function init(){
+  const params = new URLSearchParams(window.location.search);
+  const token  = params.get('empresa') || params.get('e');
+  if(!token){ showError('Link inválido','Este enlace no tiene un identificador de empresa. Contacta a tu administrador.'); return; }
+
+  try{
+    const {data, error} = await db.from('empresas').select('*').eq('token_acceso', token).single();
+    if(error || !data){ showError('Empresa no encontrada','El enlace no corresponde a ninguna empresa registrada.'); return; }
+    empresa = data;
+    document.getElementById('header-empresa-name').textContent = data.nombre;
+
+    // Pre-cargar cargo si viene en la URL
+    const pCargoId = params.get('cargo_id') || params.get('cargo');
+    const pEmpleado = params.get('empleado') || params.get('nombre');
+    if(pCargoId){
+      await cargarFuncionesDeCargo(pCargoId);
+      if(pEmpleado) st.empleadoNombre = decodeURIComponent(pEmpleado);
+    } else {
+      await cargarCargos();
+    }
+    showStep(0);
+  } catch(e){
+    showError('Error de conexión','No se pudo conectar con el servidor. Intenta de nuevo.');
+  }
+}
+
+async function cargarCargos(){
+  const {data} = await db.from('cargos')
+    .select('id, nombre')
+    .or(`es_global.eq.true,empresa_id.eq.${empresa.id}`)
+    .order('nombre');
+  cargosDisponibles = data || [];
+}
+
+async function cargarFuncionesDeCargo(cargoId){
+  // Intentar desde BD primero
+  const {data: cargo} = await db.from('cargos').select('id, nombre').eq('id', cargoId).single();
+  if(!cargo){ return; }
+  st.cargoId = cargoId;
+  st.cargoNombre = cargo.nombre;
+
+  const {data: funcs} = await db.from('funciones')
+    .select('descripcion').eq('cargo_id', cargoId).order('numero');
+  st.funciones = (funcs || []).map(f => f.descripcion);
+}
+
+/* ─── ERROR ─── */
+function showError(titulo, msg){
+  document.getElementById('app-root').innerHTML = `
+    <div class="center-screen">
+      <div class="big-icon">⚠️</div>
+      <h2 style="font-family:'DM Serif Display',serif;font-size:1.6rem">${titulo}</h2>
+      <p style="color:var(--muted);max-width:400px;font-size:0.9rem">${msg}</p>
+    </div>`;
+}
+
+/* ─── PASOS ─── */
+const STEP_LABELS = ['Identificación','Calificar funciones','Prioridades'];
+function stepsHTML(cur){
+  let h = '<div class="steps">';
+  STEP_LABELS.forEach((s,i)=>{
+    const cls = i<cur?'step done':i===cur?'step active':'step';
+    h += `<div class="${cls}"><span class="step-num">${i<cur?'✓':i+1}</span>${s}</div>`;
+    if(i<STEP_LABELS.length-1) h += '<div class="step-sep"></div>';
+  });
+  return h+'</div>';
+}
+function empBadge(){ return `<div class="emp-badge">🏢 ${empresa.nombre}</div>`; }
+function showStep(n){ st.step=n; render(); }
+
+function render(){
+  const root = document.getElementById('app-root');
+  if(st.step===0) root.innerHTML = renderStep0();
+  else if(st.step===1) root.innerHTML = renderStep1();
+  else if(st.step===2) root.innerHTML = renderStep2();
+}
+
+/* ─── PASO 0: IDENTIFICACIÓN ─────────────────────────────── */
+function renderStep0(){
+  let cargoOpts = '';
+  if(!st.cargoId){
+    // Mostrar selector de cargo
+    cargoOpts = `
+      <div style="margin-bottom:16px">
+        <span class="label">Cargo del empleado a evaluar *</span>
+        <select id="sel-cargo" onchange="onCambiarCargo(this.value)">
+          <option value="">— Seleccionar cargo —</option>
+          ${cargosDisponibles.map(c=>`<option value="${c.id}">${c.nombre}</option>`).join('')}
+        </select>
+      </div>`;
+  } else {
+    cargoOpts = `
+      <div style="margin-bottom:16px">
+        <span class="label">Cargo del empleado a evaluar</span>
+        <div style="padding:10px 14px;background:var(--y-soft);border:1px solid var(--y-border);
+          border-radius:11px;font-weight:600;font-size:0.92rem">${st.cargoNombre}</div>
+      </div>`;
+  }
+
+  return `
+    ${stepsHTML(0)}
+    ${empBadge()}
+    <div class="card">
+      <div class="card-title">¿Quién eres y a quién evalúas?</div>
+
+      <div class="grid2" style="margin-bottom:16px">
+        <div>
+          <span class="label">Tu nombre completo *</span>
+          <input type="text" id="inp-evaluador" placeholder="Ej: Carlos Pérez"
+            value="${st.evaluadorNombre}"/>
+        </div>
+        <div>
+          <span class="label">Nombre del empleado evaluado *</span>
+          <input type="text" id="inp-empleado" placeholder="Ej: Ana Torres"
+            value="${st.empleadoNombre}"/>
+        </div>
+      </div>
+
+      ${cargoOpts}
+
+      <div>
+        <span class="label">Tu rol en esta evaluación *</span>
+        <div class="rol-grid">
+          <div class="rol-card ${st.rol==='jefe'?'selected':''}" onclick="setRol('jefe')">
+            <div class="rol-icon">👔</div>
+            <div class="rol-name">Jefe directo</div>
+            <div class="rol-desc">Supervisor inmediato del empleado</div>
+          </div>
+          <div class="rol-card ${st.rol==='colaborador'?'selected':''}" onclick="setRol('colaborador')">
+            <div class="rol-icon">🤝</div>
+            <div class="rol-name">Colaborador</div>
+            <div class="rol-desc">Par o compañero de trabajo</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="alert alert-info">
+      <span>ℹ️</span>
+      <span>Calificarás las funciones del empleado según frecuencia, consecuencia de errores y complejidad. El sistema calculará las funciones más prioritarias.</span>
+    </div>
+
+    <button class="btn btn-primary" onclick="confirmarIdentificacion()">Continuar → Calificar funciones</button>`;
+}
+
+function setRol(rol){
+  st.rol = rol;
+  // Re-render solo los botones de rol
+  document.querySelectorAll('.rol-card').forEach(el => el.classList.remove('selected'));
+  event.currentTarget.classList.add('selected');
+}
+
+async function onCambiarCargo(cargoId){
+  if(!cargoId) return;
+  await cargarFuncionesDeCargo(cargoId);
+}
+
+async function confirmarIdentificacion(){
+  const evaluador = document.getElementById('inp-evaluador')?.value.trim();
+  const empleado  = document.getElementById('inp-empleado')?.value.trim();
+  if(!evaluador){ alert('Ingresa tu nombre completo.'); return; }
+  if(!empleado){ alert('Ingresa el nombre del empleado que vas a evaluar.'); return; }
+  if(!st.rol){ alert('Selecciona tu rol (Jefe directo o Colaborador).'); return; }
+
+  // Cargar cargo si se seleccionó en el dropdown
+  const selCargo = document.getElementById('sel-cargo');
+  if(selCargo && selCargo.value && !st.cargoId){
+    await cargarFuncionesDeCargo(selCargo.value);
+  }
+  if(!st.cargoId){ alert('Selecciona el cargo del empleado.'); return; }
+  if(!st.funciones.length){ alert('Este cargo no tiene funciones registradas. Contacta al administrador.'); return; }
+
+  // Verificar si ya existe registro de este evaluador + empleado + cargo
+  const {data: yaExiste} = await db.from('calificacion_funciones')
+    .select('id')
+    .eq('empresa_id', empresa.id)
+    .eq('cargo_id', st.cargoId)
+    .ilike('evaluador_nombre', evaluador)
+    .ilike('empleado_nombre', empleado)
+    .maybeSingle();
+
+  if(yaExiste){
+    alert(`Ya existe una calificación registrada de "${evaluador}" para "${empleado}". No se puede duplicar.`);
+    return;
+  }
+
+  st.evaluadorNombre = evaluador;
+  st.empleadoNombre  = empleado;
+  st.califs = {};
+  showStep(1);
+}
+
+/* ─── PASO 1: CALIFICACIÓN ───────────────────────────────── */
+function renderStep1(){
+  let rows = '';
+  st.funciones.forEach((f,i)=>{
+    const c = st.califs[i] || {};
+    rows += `<tr>
+      <td style="font-size:0.86rem;line-height:1.45;min-width:220px">${i+1}. ${f}</td>
+      <td>${selOpc('frecuencia',i,c.frecuencia)}</td>
+      <td>${selOpc('consecuencia',i,c.consecuencia)}</td>
+      <td>${selOpc('complejidad',i,c.complejidad)}</td>
+      <td class="total-cell" id="t-${i}" style="color:${totColor(c)}">${totVal(c)}</td>
+    </tr>`;
+  });
+
+  return `
+    ${stepsHTML(1)}
+    ${empBadge()}
+
+    <div class="card" style="padding:14px 20px;margin-bottom:16px">
+      <div style="display:flex;gap:24px;flex-wrap:wrap">
+        <div>
+          <span class="label" style="margin-bottom:2px">Empleado evaluado</span>
+          <div style="font-weight:600;font-size:0.95rem">${st.empleadoNombre}</div>
+        </div>
+        <div>
+          <span class="label" style="margin-bottom:2px">Cargo</span>
+          <div style="font-weight:600;font-size:0.95rem">${st.cargoNombre}</div>
+        </div>
+        <div>
+          <span class="label" style="margin-bottom:2px">Tu rol</span>
+          <div style="font-weight:600;font-size:0.95rem">${st.rol === 'jefe' ? '👔 Jefe directo' : '🤝 Colaborador'}</div>
+        </div>
+        <div>
+          <span class="label" style="margin-bottom:2px">Evaluador</span>
+          <div style="font-weight:600;font-size:0.95rem">${st.evaluadorNombre}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="alert" style="background:rgba(99,102,241,0.07);border-color:rgba(99,102,241,0.2);color:#4338ca;margin-bottom:14px">
+      <span>📐</span>
+      <span><strong>Fórmula:</strong> Puntaje = Frecuencia + (Consecuencia × Complejidad). Máximo posible: 30.</span>
+    </div>
+
+    <div class="card" style="padding:0;overflow:hidden;margin-bottom:16px">
+      <div style="overflow-x:auto">
+        <table class="func-table">
+          <thead>
+            <tr>
+              <th style="width:38%">Función</th>
+              <th>Frecuencia</th>
+              <th>Consecuencia</th>
+              <th>Complejidad</th>
+              <th style="text-align:center">Total</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn btn-outline" onclick="showStep(0)">← Atrás</button>
+      <button class="btn btn-primary" onclick="calcularPrioridades()">Ver prioridades →</button>
+    </div>`;
+}
+
+function selOpc(tipo, idx, cur){
+  let h = `<select onchange="upd('${tipo}',${idx},this.value)"><option value="">—</option>`;
+  OPC[tipo].forEach(o=>{
+    h += `<option value="${o.v}" ${cur==o.v?'selected':''}>${o.v} · ${o.l}</option>`;
+  });
+  return h + '</select>';
+}
+function totVal(c){
+  const f=c.frecuencia||0, co=c.consecuencia||0, cp=c.complejidad||0;
+  return (f&&co&&cp) ? f+(co*cp) : '—';
+}
+function totColor(c){
+  const t=totVal(c);
+  return t==='—'?'var(--muted)':t>=20?'#1a6639':t>=12?'#8a5a00':'var(--muted)';
+}
+function upd(tipo, idx, val){
+  if(!st.califs[idx]) st.califs[idx]={};
+  st.califs[idx][tipo] = parseInt(val)||0;
+  const c = st.califs[idx];
+  const td = document.getElementById('t-'+idx);
+  if(td){ td.textContent=totVal(c); td.style.color=totColor(c); }
+}
+
+function calcularPrioridades(){
+  const resultados = st.funciones.map((f,i)=>{
+    const c = st.califs[i]||{};
+    const fr=c.frecuencia||0, co=c.consecuencia||0, cp=c.complejidad||0;
+    const tot = fr&&co&&cp ? fr+(co*cp) : 0;
+    return {i, f, fr, co, cp, tot};
+  }).filter(r=>r.tot>0);
+
+  if(!resultados.length){ alert('Califica al menos una función antes de continuar.'); return; }
+  resultados.sort((a,b)=>b.tot-a.tot);
+
+  const n = Math.min(resultados.length, Math.max(5, Math.ceil(resultados.length*0.6)));
+  st.allCalifs = resultados;
+  st.prios     = resultados.slice(0, n);
+  showStep(2);
+}
+
+/* ─── PASO 2: PRIORIDADES + GUARDAR ─────────────────────── */
+function renderStep2(){
+  const n = st.prios.length;
+  let rows = '';
+  st.allCalifs.forEach((r, idx)=>{
+    const pass   = idx < n;
+    const bc     = r.tot>=20?'badge-green':r.tot>=12?'badge-amber':'badge-red';
+    rows += `<tr style="opacity:${pass?1:0.4}">
+      <td style="font-size:0.86rem;line-height:1.4">${idx+1}. ${r.f}</td>
+      <td style="text-align:center">${r.fr}</td>
+      <td style="text-align:center">${r.co}</td>
+      <td style="text-align:center">${r.cp}</td>
+      <td style="text-align:center"><span class="badge ${bc}">${r.tot}</span></td>
+      <td style="text-align:center">${pass
+        ? '<span class="badge badge-pass">✓ Prioritaria</span>'
+        : '<span style="color:#bbb;font-size:0.8rem">—</span>'}</td>
+    </tr>`;
+  });
+
+  return `
+    ${stepsHTML(2)}
+    ${empBadge()}
+
+    <div class="alert alert-success">
+      <span>✅</span>
+      <span>${st.allCalifs.length} funciones calificadas. Las <strong>${n} más prioritarias</strong> quedan seleccionadas para la evaluación de desempeño.</span>
+    </div>
+
+    <div class="card" style="padding:0;overflow:hidden;margin-bottom:16px">
+      <div style="overflow-x:auto">
+        <table class="prio-table">
+          <thead>
+            <tr>
+              <th>Función</th>
+              <th style="text-align:center">Frec.</th>
+              <th style="text-align:center">Consec.</th>
+              <th style="text-align:center">Comp.</th>
+              <th style="text-align:center">Puntaje</th>
+              <th style="text-align:center">Estado</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn btn-outline" onclick="showStep(1)">← Atrás</button>
+      <button class="btn btn-yellow" id="btn-guardar" onclick="guardar()">💾 Guardar calificación</button>
+    </div>`;
+}
+
+/* ─── GUARDAR ─────────────────────────────────────────────── */
+async function guardar(){
+  const btn = document.getElementById('btn-guardar');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Guardando…';
+
+  // Construir JSON de calificaciones
+  const calificaciones = st.allCalifs.map(r=>({
+    idx          : r.i,
+    funcion      : r.f,
+    frecuencia   : r.fr,
+    consecuencia : r.co,
+    complejidad  : r.cp,
+    total        : r.tot,
+    prioritaria  : st.prios.some(p=>p.i===r.i)
+  }));
+
+  try{
+    const {error} = await db.from('calificacion_funciones').insert({
+      empresa_id       : empresa.id,
+      cargo_id         : st.cargoId,
+      empleado_nombre  : st.empleadoNombre,
+      evaluador_nombre : st.evaluadorNombre,
+      rol              : st.rol,
+      calificaciones   : calificaciones
+    });
+    if(error) throw error;
+    mostrarExito();
+  } catch(e){
+    btn.disabled = false;
+    btn.innerHTML = '💾 Guardar calificación';
+    alert('Error al guardar: ' + e.message);
+  }
+}
+
+function mostrarExito(){
+  document.getElementById('app-root').innerHTML = `
+    <div class="card">
+      <div class="success-wrap">
+        <div class="success-icon">✅</div>
+        <h2 style="font-family:'DM Serif Display',serif;font-size:1.8rem;color:var(--dark);margin-bottom:8px">
+          Calificación guardada
+        </h2>
+        <p style="color:var(--muted);font-size:0.95rem;max-width:440px;margin:0 auto 28px">
+          La calificación de <strong>${st.empleadoNombre}</strong> como
+          <strong>${st.rol === 'jefe' ? 'jefe directo' : 'colaborador'}</strong> fue registrada correctamente.
+          El sistema promedirá las calificaciones cuando todos los evaluadores completen el proceso.
+        </p>
+        <div style="display:inline-flex;gap:8px;padding:14px 20px;background:var(--y-soft);
+          border:1px solid var(--y-border);border-radius:13px;margin-bottom:28px">
+          <div style="text-align:center;padding:0 16px">
+            <div style="font-size:1.6rem;font-weight:700;color:var(--dark)">${st.prios.length}</div>
+            <div style="font-size:0.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em">Funciones prioritarias</div>
+          </div>
+          <div style="width:1px;background:var(--y-border)"></div>
+          <div style="text-align:center;padding:0 16px">
+            <div style="font-size:1.6rem;font-weight:700;color:var(--dark)">${st.allCalifs.length}</div>
+            <div style="font-size:0.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em">Total calificadas</div>
+          </div>
+          <div style="width:1px;background:var(--y-border)"></div>
+          <div style="text-align:center;padding:0 16px">
+            <div style="font-size:1rem;font-weight:700;color:var(--dark);text-transform:capitalize">${st.rol}</div>
+            <div style="font-size:0.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em">Rol</div>
+          </div>
+        </div>
+        <br>
+        <button class="btn btn-outline" onclick="location.reload()">+ Nueva calificación</button>
+      </div>
+    </div>`;
+}
+
+init();
+</script>
+</body>
+</html>
