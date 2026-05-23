@@ -187,18 +187,32 @@ const db = createClient(SUPA_URL, SUPA_KEY);
 const LOGO_SRC = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDAAUDBAQEAwUEBAQFBQUGBwwIBwcHBw8LCwkMEQ8SEhEPERETFhwXExQaFRERGCEYGh0dHx8fExciJCIeJBweHx7/2wBDAQUFBQcGBw4ICA4eFBEUHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh7/wAARCADIAMgDASIAAhEBAxEB/8QAHQABAAICAwEBAAAAAAAAAAAAAAYHBQgBAwQCCf/EAEMQAAEDAwIEBAEHCAkFAQAAAAEAAgMEBREGIQcSMUEIE1FhcRQVIjKBkdEJIyRSobHB8BcYNkJicnSVsjNVV4Lh4//EABsBAQACAwEBAAAAAAAAAAAAAAAEBQECAwYH/8QALhEAAgIBAwIDBwQDAAAAAAAAAAECAwQFESEGEjFBcQcTFCJRYYEVMqGxkcHh/9oADAMBAAIRAxEAPwDctERAEREAREQBERAEREAREQHCIvJWV9HSD9IqI4/QF25+A7rjbfXTHuskkvu9jKi5PZHrHwRYZ2pbQ04+UOPuI3fgu+nvlrnIDKxgJ6B2W/vUGvW9Psl2wvi36o6vHtS3cX/gyaLhrmuGWkEfFcqyUlLlHEIiLYBERAEREAREQBERAEREAREQBERAEREBwvl7msaXOIAA3K+iofrO7OLzboHENG8pB6+g/FU+t6vVpOJLIs9EvqzvjY8sixQicX/Ur3OdT293KwbGX1+Ht7qMvc57i97nOcTkknJP2rtoqaasqG08DC57jt6AdyfQKb2bT9JRMD5mNnn68zhsD7D+PVfIsbD1bq292zltBP8AC9EehnZj6fBRS3ZBWQyublsT3D1DSQvg5BwQQfRWuGt6YC81XQ0lW3lqKeOQe4GyvLfZpJQ3rv8Am9Nv9kWOtc/NHgry33OtoXA007mtzuw7t/apbZdS09WWw1IEEx2BP1XfA9vgV4bvpTDTLb3k9/Kcf3H8fvUXmjkhldHKwse04LXDBCpoZmudK3KN27h9+U/R+RIdeLnx3jw/5LVBz0XKhGmr7PBLHR1AfNE4hrCN3NP4fz7KbjHVfV9D1vH1jH99Tw/NPyZQ5ONPHn2yOURFdkcIiIAiIgCIiAIiIAiIgCIiAIiIDpqpRBTyzO6MYXH7AqumkfNM+V5y55LifUk5Ksm+jms9WB1MLv3FVovkftKum7qKvLll/osVtOXmTnRtvbTW9tQ5o82cZJ7hvYfxWfXks7mvtdK5vQxNx9y9eV9I0bEqxcGqurw2X5KbIslZbKUvqcoiK0OJwsZebRTXOLEg5JR9V4G4/EeyyaKLlYlOXU6ro90WbQnKuSlF7MwGm7E23OdPUcr58kNx0aPb3WfRFy0/TsfT6VTjx2ija22dsu6b3ZyiIp5zCIiAIiIAiIgCIiAIiIAiIgCIiA65WCSNzHDIIIKrCup30lbLTPBzG4jJ7jsftGCrSUW1pa3SM+cIW5cwYkAHUev2fuXg+vNGnnYavqW8q+fVeZZ6Vkqq3tl4M+9EXASUpoZD+ci3Znu0n+f2KTKq6Wolpqhk8Li17DkfgfZWHYrnHc6USsBa9uA9vof4rj0N1FHMx44Vr2nBcfdf8N9Tw3XP3sfBmSREX0IqQiJ0QBFj7VdrddvPNtrIquOCUwySRHmYHjq0OGxIOxAJwdjg7LIIAiIgCIiAIiIAiIgCIiAIiIAiIgCLgEHIBzjr7LlAMLhzQ5paRkEbqgeN3GStteoYrLpCqjD6GYOrajlD2yPHWIA7EDuRvnYEYOZ/wm4m2nXdH5AaKO8RM5p6RzsggYBew925I26jO/YnDjutmNz33TTD3VzX0ha2necvyf8Ap9yR6rWXjH4ibjata0lr4cVULbTZpj8omcwPZcZdw4H1jG4BBBJ3B2aRJvGFxo+b4Kjh3pasxWSt5LtVRO3iYRvA0j+8QfpHsDjqTjUSkpqirnEFLBLPKQSGRML3EAEk4AzgAEn0AJVNp+gYWBfO+iG0pfx6EmzKtugoye6R+ifA/jFpvifbA2le2gvULAaq2yPBePV7Dtzsz3AyMjIGRmzV+Utnudws1zp7paqyairaZ4khnheWvY4dwR/JGyurUXii4i3TSdPZ6U0dsrRGWVdyp2fnp+wLQdoyR1IBOdwW9FdEfY2x4qcW9F8OaU/PlyEte5uYrfTYkqH+mW5wwH1cQPTJ2VFaZ1XxF8ReqZbXTSzaX0LSuHzh8jefMlYekRlwC57hkYADQCSQcAGhOFuhtRcVNcttlJLNI+V3nXCvnJeIWE/Se8k5JPQAnJPoMkfohoLSdm0Tpaj07YabyKOmb1O75Xn6z3nu4ncn4AYAAAwZCxWq32Oz0totVJFSUVJGIoIY24axo6D39STuSSepXvREAREQBERAEREAREQBERAEREBwAo/rnUtNpq0md+H1UuW08OfrO9T7DufgO69+obxSWO1TXGufiNmzW93uPRoHcn8T0C191Leq2/3eW4VjvpOOI4wdo29mj+dzk91lGGzI6c1Vf6TUjq2nkkrKiskAmgdkick4AwOhHQEdOnTZSHj7xNdpqztsNqf5V9rYQZi1wJo2Eb7j++dwPQb7bZxVTV0fDHSg1Fc4mS6hrWFlso39Y8jd7h1GAQT33A2JONd7rX1l0uNRcbhO+oqqiQySyvOS4k7n/wCDYDYLJg+KSnqK2ripaaKSeonkDI2MBLnuJwAB3JJVra2v9FwB4f8AzXQPhn4g3yEF8gw4UMRyM/AHIA6OcCTkNATT7bVwb0H/AEjapgZNfq1hjsNtfs/JH1yOo2IJPZpx1cAtWtVX666n1DW3691TqqvrJDJNI716AAdgAAABsAAB0WGzZI8Esk9ZVuklfLUVE8hc5ziXve8nJJPUkk/Ekrefwo8Gm6Eso1NqGmB1LcItmPGTRQnfyx6POxce2wHQkwDwdcGPNdTcR9U0n0GkPs1LK3qe1Q4HsP7gP+b9UnbhYMs1g8R3hxhu/wAp1Xw+pWQXI5kq7UwBrKg9S+IdGv8AVvQ9sHrqlp7TV5vupYtO0NFL84PkMb45GlpiIOHF+RloGDnO4xjrsv1LyoFrHTNnpLvJqWktlLBcqsNhq6mOMB8rWgluSOuMdep2z0GKjXM+zT8CzIrju4o74tattjCT4ZivDxpWzaH0udP0EbXVbiJqqqxh9S/GCT6AdAOgB7kkm08qttOTup71TPB+s8MPvnb+KsfKpui9Zt1TCbve84vZ/wBkjUsaNFu0fBn0iIvYFeEREAREQBERAEREAREQBERAQLitpa432mirKCd8r6Vp/RCcBwO5Lf8AF0GD1HTHQwjTluoNM2SfW2rGOipaU/olM8YfNKCQAAe+RgA+hJwBk3oqL8UmlNSXWjpr7QTS1VsoGET0TBvESSTMAPrDGAe4Az0JwMMojXWqLnrDUdRerm/6ch5YogcshjB2Y32Gevckk7lWN4e+G775UjVd4pHS2ykcTSU7gB8rlHxwCwEY32J2OwKi3BvQFVrnUPJKHxWikIfWzjbI7Maf1jj7Bk+gO1FqvNooZI7RSQspaKnaIoC0YYABgD2Hoe6hZmpY2G4q+aj3cLc6V0zs3cVvt4mgXiB1Lq7UvEqvn1jRVFsq6dxhgt0ucUsQJLWt7HPUvGzicjbAEt8LHBx/EG/i/X2BzdMW6UeYCCPlkowRED+qNi4jsQBucjbzirwx0lxMtTKW/UhFTEP0avp8NnhzvgOIILT3aQR3wDgiTaYsdr03YKOxWalZSUFHGIoYmDoB3J7knck7kkk7lTFJSW6NDIQxRwwsiijbHGwBrWNGA0DYAAdAF2IiyDhR7XL2izhp6ukAH7VIT6qB6wuLayuEETsxQZGQdi49fu6fevJ9Z6hViaXZGT5nwkTtOqlZfFrwXJi7WC650wHUzNA+8K0B0CgGjqQ1F4ZKR+bhBcfTPQD+P2Kfqm9nGLOvBndJbKT4/BJ1ialcoryRyiIvopUBERAEREAREQBERAEREAREQBCARgoiAwUtjpqOzVFBY6anoBNI6V7YowwPc45cTjufVQeqp5qWZ0VRGY3jqCP2j1HurUXjuNvpa+Ex1ETXY6HoR8CvF9VdKfrKVtc9px8PoWODnfDcNbpkGtN7rbcQxjvNh7xvPT4HspVb9S26pAErzTv9JOn39FgrppergJfRO8+P9U7OH8D/ADssDLFJC8xyscxw6tcCCPsK8FRq+vdNy91dFuC+qbX4Zayx8TNXdF7MtOOaORvNHI1wPcEFfM9RBAwvmlZG0d3OACq1rnNOWuIPqDhHOLjlxJPqTlXD9pkuzjH+b14/oj/onP7+PQlGodSCRjqa3uODs6Xp934qMRRvllbHG0ue4gBoGSSu2ho6mtlEdLC6Q99th8T0CmunrFHbm+dKWyVBHXGzfYKlx8LVOrMxW5G6rXn5JfYkTto0+txhyz06ftrbbQiM4MrvpSH3WUC4GU6L7Th4teJTGmpbRitjzlk3ZJyl4s5REUo0CIiAIiIAiIgCIiAIiIAiIgCLXfjB4n7NpHUdVp7T1lN9q6N5iqah9R5ULJAcFjcAl5ByCdgCDglZPgX4i7NxEvrNOXO0vsl3maTTDz/NhqCASWgkAtdgEgEEEA75wCBeqKnvEFxtHCe42mjOmzePnGGSTmFb5Hl8hAxjy35zn2U41Drezab4fjWl+kNLQiljncxv03l0gBbGwbcziSAOnqcDJAEoXTU00FQ3lmhjkb6OaCtUKnxiyC6E02hGut/NgeZccTOHrswgH23+PdbFcLdd2TiJpOHUdidIIXPMU0MoAkglABLHYJGcEEEHBBB7rnOuFke2aTX35MptPdGVl09aHnJpAP8AK5w/cVzFp+0xnLaRpP8AicXD9pWtt28Xrbfdauh/o/dJ8mnfDz/O+OblcRnHknGcZxlZvQPiw0pfLvFbtRWSp06J3hkdUakTwtJOBznlYWj3wQOpIG6r1omnqXcqI7+iOvxF237nt6mxEMUcLAyKNsbR0DRgBdvVR7X+o26V0Ld9UNphXNt1I+pEIl5PNDRnAdg4z64K1v8A65Lf/Hbv95//ABVjCEYLaK2Ry5fJtiip/wAPvGwcWa670o02bP8AN0UUnN8t8/zOcuGMeWzGOX3zlffG7jvpjhnUC1mnkvF9LQ40UEgY2IEZBleQeXI3AAJxg4AIJ3MFuotS7D4w3OuLW33RYjonOAdJR1hdIwevK5oDj7ZC2a0Zqay6v07S3/T9aysoKkZY9uxBHVrgd2uB2IO4QGaREQBERAEREAREQBERAERD02QH592C413AzjtW1eq9Nm6uidMxnm/RL2SPy2picQQSQDv6OcCQc4vHhhFwJ4k8S49X2GS42zVbKhld83yyCny9gGS1gy14OCXBpJOSSBlYyDj9pDVWqKrSPFzQ1vtlHTmWEy1OasQztcAWkeWCzOD9IbggdjkU7VR6ZPiUszOETql1vN0pDSkc+A/nBk5ef6XljfPN2z2wgLG/KDf2j0n/AKSo/wCbFYXiT0vetUeG2zx2SCaqmtzaStlgiBLpImwOY7AG5I5w7Ho0qvfyg39o9J/6So/5sV0cR+IFx4acGbBqWhsLbzGIqSCoY6cxCJjotnkhp25g1vQbuCA1y4ScWuHtHwvdw015pWZtBMZBNcKJjXPeXPLg94OCHNyAHAk4aMDZbPcAdM8P7DpWes4c3GautVzlErpH1Blw9oxjBALDjGQQD0yqI1brzgNxE4aXC9ahs9NZdYuglLIKSF4qDPv5ZErGhsgJwSX9MkHGAVk/yfTLn8h1bI/zPmsy0wjznkMwD+fHbPKWZ9uX2QEM8KlFR1/iRvdPXUkFVF8nrnck0Ye3ImZg4IIzuVYXja4eaeh0JT6wtVrpLfcKOqjgndTxCMTxSZADgAASHcuCd8Ej0xUnAXWWntC8er3e9TVrqOhLKyASNhfKed0oIGGAnoDvjGylPip432LX9hotH6K+V1lPJVMnqah8Do/MIBDImMIDjknJJA3AAzk4AnukL5V33wOXOWue6SaktNXRl7jklkZIZ9zOUfYqi8NHFLQOgLFd6PWFlqrhPV1LJIXRUUUwawMwQS9wI37DKvKHSVVorwZXSx3BhjrvmaoqKph6skkJeWH3aCGn3BWv/h7ruCdJZro3ipSsmrXVLDRkw1D8R8u+8Ww39d0Bu1ZquxQ6Pbqqz2uCkpam3NrmhkDI3ujMfmAO5e+D03wVpx4YdKUvFnjBd9QayaLjFTB1fUQybsnnkfhocO7B9I46bAdMhbS8MeIPDnXFFNpfR1a+pp6ChbE6ndTSxhkGBGAC8DO2B1JWqGib1dfDlxwuFDe6GoqbbI11PNyAB09MXAxzx5wCRgHGcfWaSDuANvta8LdDat03LZLhp+hp4nM5YZ6SnZFNTns6NwGxHpuD0II2WX0HpCwaH07FYdN0DKOjjPO7fmfK8gAve47uccDJPoAMAACm9beKnQdBp2WfSxqrvd3sxBBLSvijjcRsZHOxkD0bknpkZyLQ4M64PEPQdJqc2ertRmJYYp8Fry3Yvjd1cwnIBIG4IxtkgTRERAEREAREQBERAEREAREQFacSOCHD3Xtzddb1apYbk/Akq6KYxSSADA5xgtccADJBOABnAXp4Z8HdBcPql1dp+0O+cC0sNZVSGWYA9Q0nZue/KBnvlWEoI3Sd3bb6qlE1EwyxRMe9py6reyVrjLITGSCQHZB8wEvI6DBA+uJfCrRnEWqo6nVNDPUyUUb44THUviADiCc8pGdwOqk81ltdRp/5hqqKKqtvycUzqedoe18YAAaQeuwHVYhmn6r59t9Y6KjbTQ0op6iPmDgWhsg5WtEYABL2kkFoIBBacAjqi0vUw2uKjo54aUsoqmF3lZYHPkfGWk4wcYYQSMEA7HugIBU+F/hPLcjVi33OKIuyaVlc7yvhuC7H/srY0vp6y6XskNmsFtgt9BAPzcMLcAE9SSdyT3JJJ7lYGXTFzkZE+llprQYq0VUUFLI50MZED2Ds3Ic9zS5oABAPckn13Sw11VpS1WsSwST0nkecZHDll5GYcPpMeDk77tPTsdwBBa3w2cJ6ytnq57NWulnkdI8i4SgFxJJOx9SVndDcFOG2jbmy6WXTcQr4zmOoqZXzvjPqznJDT7gA+6yV20ze6uurJae5spoKmSObyRI/DDDGzyWtIA5W+aHF2BuA0Y6hcS6MnkhrpPl4bU1dRI4jy28nlOqhLh30cvIY0NAcSBkgbFASHU1loNR6frrFdI3S0VdC6GdjXlpLCMEAjcfEKq/6sfCL/std/uEv4qb2bTNfQXO3VE0lPUsp6cxvJIHK8ve4uY3yzyt+mAGtc3AABLgAvKzSl8GnG2iG40tDiqE7ZGh0pHLGAzJAjyRKA/J68oB5ySSB88NeE+iuHlwq67S9BUU09XEIpTJUvkBaDkDDicb91lOIGgtJ68tzKHVNmhr2RkmGQkslhJ68j2kOGcDIBwcDIK8Vw0rdKq6Xev8AlsET6+lljY1mxje6njiGXhvM5gc1xxkAHBxnp33SwXyprb3VxXGmDbhRS0kcJD2+UOQCIl4JGzjIThoI8w7nlAQEGsPhn4UWq4trX2utuJY4OZFW1ZfECOmWgAOHs7IPcFXDTQQ0tPHT08TIYYmhrI2NDWsaNgABsABtgLmnMzoWmdjI5SPpNY8uaD6AkAkfYF2oAiIgCIiAIiIAiIgCIiAIiIAiIgCIiAIiIAiIgCIiAIiIAiIgCIiAIiIAiIgCIiAIiIAiIgCIiAIiIAiIgCIiAIiIAiIgCIiAIiIAiIgCIiA//9k=';
 const NUM_FUNCIONES = 1;
 let numFilas = NUM_FUNCIONES;
+let cargosEmpresa = [];
+let funcionesCargoCache = {};
+let cargoSeleccionadoId = '';
+let funcionesPredefinidasActivas = false;
 
-function buildFuncRow(i) {
+function escHtml(s){
+  return String(s||'')
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;')
+    .replace(/'/g,'&#39;');
+}
+
+function buildFuncRow(i, valor='', bloqueada=false) {
   return `<tr class="func-row" id="frow-${i}">
     <td class="func-num">${i}</td>
     <td style="display:flex;align-items:center;gap:4px;">
       <input type="text" id="func-${i}" placeholder="" autocomplete="off"
-        onkeydown="handleFuncKey(event, ${i})"
-        onfocus="this.classList.remove('func-error');this.style.background='#fffbeb'"
-        onblur="this.style.background='transparent'"
-        style="flex:1;border:none;background:transparent;padding:8px 12px;font-family:'DM Sans',sans-serif;font-size:0.9rem;color:var(--dark);outline:none;transition:background 0.15s;"/>
+        value="${escHtml(valor)}"
+        ${bloqueada ? 'readonly data-predefinida="1"' : `onkeydown="handleFuncKey(event, ${i})"`}
+        onfocus="this.classList.remove('func-error');${bloqueada ? '' : "this.style.background='#fffbeb'"}"
+        onblur="${bloqueada ? '' : "this.style.background='transparent'"}"
+        style="flex:1;border:none;background:${bloqueada ? '#f8f7f4' : 'transparent'};padding:8px 12px;font-family:'DM Sans',sans-serif;font-size:0.9rem;color:var(--dark);outline:none;transition:background 0.15s;"/>
       <button onclick="eliminarFila(${i})" class="no-print" title="Eliminar fila"
-        style="flex-shrink:0;background:none;border:none;cursor:pointer;color:#ccc;font-size:1rem;padding:4px 8px;border-radius:6px;transition:all 0.15s;"
+        style="${bloqueada ? 'display:none;' : ''}flex-shrink:0;background:none;border:none;cursor:pointer;color:#ccc;font-size:1rem;padding:4px 8px;border-radius:6px;transition:all 0.15s;"
         onmouseover="this.style.color='var(--red)';this.style.background='var(--red-soft)'"
         onmouseout="this.style.color='#ccc';this.style.background='none'">✕</button>
     </td>
@@ -206,14 +220,13 @@ function buildFuncRow(i) {
 }
 
 function agregarFila() {
+  if(funcionesPredefinidasActivas) return;
   numFilas++;
   const tbody = document.getElementById('tbody-funcs');
   const tr = document.createElement('tr');
   tr.className = 'func-row';
   tr.id = 'frow-' + numFilas;
-  tr.innerHTML = `<td class="func-num">${numFilas}</td>
-    <td><input type="text" id="func-${numFilas}" placeholder="" autocomplete="off"
-      onkeydown="handleFuncKey(event, ${numFilas})"/></td>`;
+  tr.innerHTML = buildFuncRow(numFilas).replace(/^<tr[^>]*>|<\/tr>$/g, '');
   tbody.appendChild(tr);
   document.getElementById('func-' + numFilas).focus();
 }
@@ -235,7 +248,7 @@ function eliminarFila(i) {
     inp.id = 'func-' + n;
     inp.setAttribute('onkeydown', `handleFuncKey(event, ${n})`);
     const btn = tr.querySelector('button');
-    btn.setAttribute('onclick', `eliminarFila(${n})`);
+    if(btn) btn.setAttribute('onclick', `eliminarFila(${n})`);
   });
 }
 
@@ -257,6 +270,95 @@ let isAdmin = false;
 // ── UTILIDADES ────────────────────────────────────────────
 function today(){
   return new Date().toLocaleDateString('es-EC',{day:'2-digit',month:'short',year:'2-digit'}).replace(/ /g,'-');
+}
+
+async function cargarCargosEmpresa(){
+  cargosEmpresa = [];
+  if(!empresa?.id) return;
+  try{
+    const {data: propios} = await db.from('cargos')
+      .select('id, nombre, departamento, empresa_id, es_global')
+      .eq('empresa_id', empresa.id)
+      .order('nombre');
+    if(propios?.length){
+      cargosEmpresa = propios;
+      return;
+    }
+    const {data: globales} = await db.from('cargos')
+      .select('id, nombre, departamento, empresa_id, es_global')
+      .eq('es_global', true)
+      .order('nombre');
+    cargosEmpresa = globales || [];
+  } catch(e){
+    cargosEmpresa = [];
+  }
+}
+
+function opcionesCargosEmpresa(){
+  return `<option value="">Seleccionar cargo...</option>` + cargosEmpresa.map(c =>
+    `<option value="${escHtml(c.id)}">${escHtml(c.nombre)}${c.departamento ? ' · '+escHtml(c.departamento) : ''}</option>`
+  ).join('');
+}
+
+function renderMensajeFunciones(texto){
+  numFilas = 0;
+  funcionesPredefinidasActivas = false;
+  const tbody = document.getElementById('tbody-funcs');
+  if(tbody){
+    tbody.innerHTML = `<tr><td colspan="2" style="padding:14px 16px;color:var(--muted);font-size:0.86rem">${escHtml(texto)}</td></tr>`;
+  }
+  const btn = document.getElementById('btn-add-func');
+  if(btn) btn.style.display = 'none';
+}
+
+async function seleccionarCargoPredefinido(){
+  const sel = document.getElementById('d-cargo');
+  cargoSeleccionadoId = sel?.value || '';
+  clearError('d-cargo');
+  if(!cargoSeleccionadoId){
+    renderMensajeFunciones('Selecciona un cargo para cargar sus funciones automáticamente.');
+    return;
+  }
+  const tbody = document.getElementById('tbody-funcs');
+  if(tbody){
+    tbody.innerHTML = `<tr><td colspan="2" style="padding:14px 16px;color:var(--muted);font-size:0.86rem"><span class="spinner"></span> Cargando funciones...</td></tr>`;
+  }
+  let funciones = funcionesCargoCache[cargoSeleccionadoId];
+  if(!funciones){
+    const {data, error} = await db.from('funciones')
+      .select('numero, descripcion')
+      .eq('cargo_id', cargoSeleccionadoId)
+      .order('numero');
+    if(error){
+      renderMensajeFunciones('No se pudieron cargar las funciones del cargo seleccionado.');
+      return;
+    }
+    funciones = data || [];
+    funcionesCargoCache[cargoSeleccionadoId] = funciones;
+  }
+  if(!funciones.length){
+    funcionesPredefinidasActivas = false;
+    numFilas = NUM_FUNCIONES;
+    if(tbody) tbody.innerHTML = buildFuncRow(1);
+    const btn = document.getElementById('btn-add-func');
+    if(btn) btn.style.display = 'inline-flex';
+    return;
+  }
+  funcionesPredefinidasActivas = true;
+  numFilas = funciones.length;
+  if(tbody){
+    tbody.innerHTML = funciones.map((f,i) => buildFuncRow(i+1, f.descripcion || '', true)).join('');
+  }
+  const btn = document.getElementById('btn-add-func');
+  if(btn) btn.style.display = 'none';
+}
+
+function nombreCargoSeleccionado(){
+  if(cargosEmpresa.length && cargoSeleccionadoId){
+    const c = cargosEmpresa.find(x => x.id === cargoSeleccionadoId);
+    return c?.nombre || '';
+  }
+  return document.getElementById('d-cargo')?.value.trim() || '';
 }
 
 function showError(titulo, msg) {
@@ -295,6 +397,7 @@ async function init() {
     }
 
     document.getElementById('header-empresa-name').textContent = data.nombre;
+    await cargarCargosEmpresa();
     renderForm();
 
     // Adjuntar máscaras de formato
@@ -337,9 +440,18 @@ function renderForm() {
 
   // Filas de funciones (dinámicas)
   let funcRows = '';
-  for(let i=1; i<=numFilas; i++){
-    funcRows += buildFuncRow(i);
+  if(cargosEmpresa.length){
+    numFilas = 0;
+    funcRows = `<tr><td colspan="2" style="padding:14px 16px;color:var(--muted);font-size:0.86rem">Selecciona un cargo para cargar sus funciones automáticamente.</td></tr>`;
+  } else {
+    numFilas = NUM_FUNCIONES;
+    for(let i=1; i<=numFilas; i++){
+      funcRows += buildFuncRow(i);
+    }
   }
+  const cargoField = cargosEmpresa.length
+    ? `<select id="d-cargo" onchange="seleccionarCargoPredefinido()">${opcionesCargosEmpresa()}</select>`
+    : `<input type="text" id="d-cargo" placeholder="Ej: Gerente General" maxlength="80"/>`;
 
   root.innerHTML = `
     <div id="form-msg"></div>
@@ -375,7 +487,7 @@ function renderForm() {
           <td class="cell-label">Nombre y Apellido</td>
           <td class="cell-input"><input type="text" id="d-nombre" placeholder="Nombre completo del empleado" maxlength="80"/></td>
           <td class="cell-label">Cargo que desempeña</td>
-          <td class="cell-input"><input type="text" id="d-cargo" placeholder="Ej: Gerente General" maxlength="80"/></td>
+          <td class="cell-input">${cargoField}</td>
         </tr>
         <tr>
           <td class="cell-label">Fecha en que fue contratado</td>
@@ -432,7 +544,7 @@ function renderForm() {
         <tfoot>
           <tr class="no-print">
             <td colspan="2" style="padding:8px 10px;border:1px solid rgba(0,0,0,0.08);">
-              <button class="btn btn-outline" onclick="agregarFila()" style="font-size:0.82rem;padding:6px 14px;border-radius:8px;">
+              <button class="btn btn-outline" id="btn-add-func" onclick="agregarFila()" style="font-size:0.82rem;padding:6px 14px;border-radius:8px;${cargosEmpresa.length ? 'display:none' : ''}">
                 + Agregar función
               </button>
             </td>
@@ -549,7 +661,7 @@ async function guardarCargo() {
   if(!nombre){ markError('d-nombre','Este campo es obligatorio.'); ok=false; }
   else if(nombre.length < 5){ markError('d-nombre','Ingresa al menos 5 caracteres.'); ok=false; }
 
-  const cargo = document.getElementById('d-cargo').value.trim();
+  const cargo = nombreCargoSeleccionado();
   if(!cargo){ markError('d-cargo','Este campo es obligatorio.'); ok=false; }
   else if(cargo.length < 3){ markError('d-cargo','Ingresa al menos 3 caracteres.'); ok=false; }
 
@@ -591,7 +703,7 @@ async function guardarCargo() {
     if(v) funciones.push(v);
     else if(inp) { inp.classList.add('func-error'); funcError=true; }
   }
-  if(funciones.length < 2){
+  if(funciones.length < 2 && !funcionesPredefinidasActivas){
     if(!funcError) {
       // Marcar la primera vacía
       const inp = document.getElementById('func-1');
@@ -611,27 +723,31 @@ async function guardarCargo() {
   msgEl.innerHTML = '<span style="font-size:0.85rem;color:var(--muted)"><span class="spinner"></span> Enviando formulario...</span>';
 
   try {
-    // 1. Insertar cargo
-    const { data: cargoNuevo, error: errCargo } = await db.from('cargos').insert({
-      empresa_id: empresa.id,
-      nombre: cargo,
-      departamento: null,
-      calificador: null,
-      es_global: false,
-      cargo_key: null
-    }).select().single();
-    if(errCargo) throw errCargo;
+    // 1. Usar cargo precargado o insertar cargo nuevo si la empresa no tiene catálogo.
+    let cargoNuevo = cargoSeleccionadoId ? {id: cargoSeleccionadoId} : null;
+    if(!cargoNuevo){
+      const { data, error: errCargo } = await db.from('cargos').insert({
+        empresa_id: empresa.id,
+        nombre: cargo,
+        departamento: null,
+        calificador: null,
+        es_global: false,
+        cargo_key: null
+      }).select().single();
+      if(errCargo) throw errCargo;
+      cargoNuevo = data;
 
-    // 2. Insertar funciones
-    const fRows = funciones.map((f, i) => ({
-      cargo_id: cargoNuevo.id,
-      numero: i + 1,
-      descripcion: f
-    }));
-    const { error: errFuncs } = await db.from('funciones').insert(fRows);
-    if(errFuncs) throw errFuncs;
+      // 2. Insertar funciones solo cuando el cargo fue creado manualmente.
+      const fRows = funciones.map((f, i) => ({
+        cargo_id: cargoNuevo.id,
+        numero: i + 1,
+        descripcion: f
+      }));
+      const { error: errFuncs } = await db.from('funciones').insert(fRows);
+      if(errFuncs) throw errFuncs;
+    }
 
-    // 3. Guardar análisis ocupacional completo
+    // 2. Guardar análisis ocupacional completo
     const { error: errAO } = await db.from('analisis_ocupacional').insert({
       empresa_id:      empresa.id,
       cargo_id:        cargoNuevo.id,
@@ -653,7 +769,7 @@ async function guardarCargo() {
     localStorage.setItem(blockKey, '1');
 
     // Mostrar pantalla de gracias
-    mostrarGracias(nombre, cargo, cargoNuevo.id);
+    mostrarGracias(nombre, cargo, cargoNuevo.id, personas);
 
   } catch(e){
     msgEl.innerHTML = '<span style="color:var(--red);font-size:0.85rem">⚠ Error: '+e.message+'</span>';
@@ -661,10 +777,12 @@ async function guardarCargo() {
 }
 
 // ── PANTALLA DE GRACIAS ───────────────────────────────────
-function mostrarGracias(nombre, cargo, cargoId) {
+function mostrarGracias(nombre, cargo, cargoId, personasCargo) {
   const root = document.getElementById('app-root');
   const params = new URLSearchParams(window.location.search);
   const token = params.get('empresa') || params.get('e') || '';
+  const personasTxt = String(personasCargo || '').trim();
+  const tienePersonas = personasTxt && !/^(n\/?a|no aplica|ninguno|ninguna|0)$/i.test(personasTxt);
   const autoLink = window.location.origin
     + window.location.pathname.replace('formulario.html','autoevaluacion.html')
     + '?empresa=' + token
@@ -704,6 +822,7 @@ function mostrarGracias(nombre, cargo, cargoId) {
       <div style="padding:12px 20px;background:var(--y-soft);border:1px solid var(--y-border);
         border-radius:12px;font-size:0.83rem;color:var(--dark2);max-width:360px;margin-top:4px;">
         📋 Tu respuesta ha sido guardada en el sistema SISDEC.
+        ${tienePersonas ? '<br/>Las personas a tu cargo quedaron visibles para seguimiento interno de la empresa.' : ''}
       </div>
     </div>
   `;
@@ -753,7 +872,14 @@ function descargarPDF(){
     doc.text(lines, mg+61, yPos+h/2-(lines.length-1)*3+1, {baseline:'middle'});
   }
 
-  function get(id){ return (document.getElementById(id)||{}).value||''; }
+  function get(id){
+    const el = document.getElementById(id);
+    if(!el) return '';
+    if(id === 'd-cargo' && el.tagName === 'SELECT'){
+      return nombreCargoSeleccionado();
+    }
+    return el.value || '';
+  }
 
   // Datos
   fila('NOMBRE Y APELLIDO', get('d-nombre'), y, 10); y+=10;

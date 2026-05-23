@@ -188,7 +188,7 @@ create table public.comportamiento_detalle (
 
 comment on table public.planes_mejoramiento is 'Plan de mejoramiento o desarrollo por evaluacion';
 comment on column public.planes_mejoramiento.tipo is '"mejora" = Plan de Mejoramiento | "desarrollo" = Plan de Desarrollo y Reconocimiento';
-comment on column public.planes_mejoramiento.analisis is 'Texto libre: analisis de causa o fortalezas destacadas';
+comment on column public.planes_mejoramiento.analisis is 'Texto libre: causas o factores del bajo desempeno';
 comment on column public.planes_mejoramiento.acciones is 'Array JSON: [{accion, fecha, responsable}, ...]';
 
 -- ---------------------------------------------------------------------

@@ -220,6 +220,18 @@ function nivelInfo(p){
   return {nivel:'Requiere mejora',color:'#8b2020'};
 }
 
+function norm(v){ return String(v||'').trim().toLowerCase().replace(/\s+/g,' '); }
+function funcionKey(v){ return norm(v).replace(/[.,;:()]/g,''); }
+function puntajeImportancia(f){
+  const directo = Number(f?.puntaje_prioridad ?? f?.total ?? f?.avgTotal ?? 0);
+  if(directo > 0) return directo;
+  const fr = Number(f?.frecuencia || 0);
+  const co = Number(f?.consecuencia || 0);
+  const cp = Number(f?.complejidad || 0);
+  return fr && co && cp ? fr + (co * cp) : 0;
+}
+function promedio(arr){ return arr?.length ? arr.reduce((a,b)=>a+b,0) / arr.length : null; }
+
 /* ─── ESTADO ─── */
 let empresa = null;
 let cargosDisponibles = [];
@@ -228,8 +240,9 @@ let st = {
   evaluadorNombre: '',
   empleadoNombre: '',
   cargo: null,   // {id, nombre}
-  rol: '',       // 'jefe' | 'colaborador1' | 'colaborador2' | 'colaborador3' | 'colaborador4'
+  rol: '',       // 'jefe' | 'colaborador' | 'colaborador1' | 'colaborador2' | 'colaborador3' | 'colaborador4'
   prios: [],     // [{f, idx, avgTotal}]
+  promedioCorteFunciones: 0,
   evals: {},     // {prio_index: score}
   lastResult: null
 };
@@ -247,9 +260,13 @@ async function init(){
     document.getElementById('header-empresa-name').textContent = data.nombre;
 
     // Pre-cargar params URL
-    const pEmpleado = params.get('empleado') || params.get('nombre');
-    const pCargoId  = params.get('cargo_id') || params.get('cargo');
+    const pEmpleado  = params.get('empleado') || params.get('nombre');
+    const pCargoId   = params.get('cargo_id') || params.get('cargo');
+    const pEvaluador = params.get('evaluador') || params.get('evaluador_nombre');
+    const pRol       = params.get('rol') || params.get('tipo');
     if(pEmpleado) st.empleadoNombre = decodeURIComponent(pEmpleado);
+    if(pEvaluador) st.evaluadorNombre = decodeURIComponent(pEvaluador);
+    if(pRol) st.rol = decodeURIComponent(pRol);
 
     if(pCargoId){
       const {data:c} = await db.from('cargos').select('id, nombre').eq('id', pCargoId).single();
@@ -349,7 +366,7 @@ function renderStep0(){
             <div class="rol-desc">Compañero de trabajo</div>
           </div>
         </div>
-        <div id="colab-nums" style="display:${st.rol.startsWith('colaborador')?'block':'none'};margin-top:10px">
+        <div id="colab-nums" style="display:${st.rol.startsWith('colaborador') && st.rol !== 'colaborador'?'block':'none'};margin-top:10px">
           <span class="label" style="margin-bottom:8px">¿Eres el colaborador número…?</span>
           <div class="colab-grid">
             ${[1,2,3,4].map(n=>`
@@ -371,7 +388,7 @@ function renderStep0(){
 }
 
 function toggleColabs(){
-  if(!st.rol.startsWith('colaborador')) setRol('colaborador1');
+  if(!st.rol.startsWith('colaborador') || st.rol === 'colaborador') setRol('colaborador1');
   const el = document.getElementById('colab-nums');
   if(el) el.style.display = 'block';
   // Marcar tarjeta de colaborador
@@ -405,13 +422,16 @@ async function confirmarIdentificacion(){
 
   // Verificar si ya existe esta evaluación
   try{
-    const {data: yaExiste} = await db.from('evaluaciones')
+    let qDuplicada = db.from('evaluaciones')
       .select('id')
       .eq('empresa_id', empresa.id)
       .ilike('nombre_empleado', em)
-      .eq('tipo', st.rol)
-      .maybeSingle();
-    if(yaExiste){
+      .eq('tipo', st.rol);
+    if(st.rol === 'colaborador'){
+      qDuplicada = qDuplicada.ilike('nombre_evaluador', ev);
+    }
+    const {data: yaExiste} = await qDuplicada.limit(1);
+    if(yaExiste?.length){
       if(!confirm(`Ya existe una evaluación de tipo "${rolLabel(st.rol)}" para ${em}.\n\n¿Continuar de todas formas y crear otra?`)) return;
     }
   } catch(e){}
@@ -426,48 +446,92 @@ async function cargarFunciones(){
   st.prios = [];
   st.evals = {};
 
-  // 1) Intentar desde calificacion_funciones (averaged priorities)
+  let baseFunciones = [];
   try{
-    const {data: rows} = await db.from('calificacion_funciones')
-      .select('calificaciones')
+    const {data: autos} = await db.from('evaluaciones')
+      .select('funciones_priorizadas')
       .eq('empresa_id', empresa.id)
       .eq('cargo_id', st.cargo.id)
-      .ilike('empleado_nombre', st.empleadoNombre);
+      .ilike('nombre_empleado', st.empleadoNombre)
+      .not('promedio_auto','is',null)
+      .order('created_at', {ascending:false})
+      .limit(1);
 
-    if(rows && rows.length > 0){
-      const funcMap = {};
-      rows.forEach(row=>{
-        (row.calificaciones||[]).forEach(c=>{
-          if(!funcMap[c.idx]) funcMap[c.idx]={f:c.funcion||'', totals:[]};
-          if(c.total > 0) funcMap[c.idx].totals.push(c.total);
-        });
-      });
-
-      const resultados = Object.entries(funcMap)
-        .map(([idx,v])=>({
-          idx: parseInt(idx),
-          f: v.f,
-          avgTotal: v.totals.length ? v.totals.reduce((a,b)=>a+b,0)/v.totals.length : 0
-        }))
-        .filter(r=>r.avgTotal>0)
-        .sort((a,b)=>b.avgTotal-a.avgTotal);
-
-      if(resultados.length > 0){
-        const n = Math.min(resultados.length, Math.max(5, Math.ceil(resultados.length*0.6)));
-        st.prios = resultados.slice(0, n);
-        return;
-      }
+    const raw = autos?.[0]?.funciones_priorizadas;
+    if(Array.isArray(raw)) baseFunciones = raw;
+    else if(typeof raw === 'string' && raw.trim()){
+      try{ baseFunciones = JSON.parse(raw); } catch(e){}
     }
   } catch(e){}
 
-  // 2) Fallback: todas las funciones del cargo
   try{
     const {data: funcs} = await db.from('funciones')
       .select('numero, descripcion')
       .eq('cargo_id', st.cargo.id)
       .order('numero');
-    st.prios = (funcs||[]).map(f=>({idx:f.numero-1, f:f.descripcion, avgTotal:0}));
+    (funcs || []).forEach(f => {
+      const idx = Number(f.numero || 1) - 1;
+      if(!baseFunciones.some(x => Number(x.idx) === idx || funcionKey(x.descripcion_funcion || x.funcion || x.f) === funcionKey(f.descripcion))){
+        baseFunciones.push({idx, descripcion_funcion: f.descripcion, puntaje_prioridad: 0});
+      }
+    });
   } catch(e){}
+
+  try{
+    const {data: rows} = await db.from('calificacion_funciones')
+      .select('rol, calificaciones')
+      .eq('empresa_id', empresa.id)
+      .eq('cargo_id', st.cargo.id)
+      .ilike('empleado_nombre', st.empleadoNombre);
+
+    const rowsJefe = (rows || []).filter(r => r.rol === 'jefe');
+    const rowsImportancia = rowsJefe.length ? rowsJefe : (rows || []);
+    const jefeByIdx = {};
+    const jefeByText = {};
+    rowsImportancia.forEach(row=>{
+      (row.calificaciones || []).forEach(c=>{
+        if(!baseFunciones.some(x => Number(x.idx) === Number(c.idx) || funcionKey(x.descripcion_funcion || x.funcion || x.f) === funcionKey(c.funcion || ''))){
+          baseFunciones.push({idx: c.idx, descripcion_funcion: c.funcion || '', puntaje_prioridad: 0});
+        }
+        const total = Number(c.total || 0);
+        if(total <= 0) return;
+        const idx = Number(c.idx);
+        if(Number.isFinite(idx)){
+          if(!jefeByIdx[idx]) jefeByIdx[idx] = [];
+          jefeByIdx[idx].push(total);
+        }
+        const key = funcionKey(c.funcion || '');
+        if(key){
+          if(!jefeByText[key]) jefeByText[key] = [];
+          jefeByText[key].push(total);
+        }
+      });
+    });
+
+    st.prios = baseFunciones.map((f,i)=>{
+      const idx = Number(f.idx ?? i);
+      const texto = f.descripcion_funcion || f.funcion || f.f || '';
+      const puntajeEmpleado = puntajeImportancia(f);
+      const puntajeJefe = promedio(jefeByIdx[idx]) ?? promedio(jefeByText[funcionKey(texto)]);
+      const valores = [puntajeEmpleado, puntajeJefe].filter(v => Number(v) > 0);
+      const promedioImportancia = valores.length ? valores.reduce((a,b)=>a+b,0) / valores.length : 0;
+      return {
+        idx,
+        f: texto,
+        puntajeEmpleado,
+        puntajeJefe,
+        avgTotal: promedioImportancia,
+        incluida: true
+      };
+    }).filter(r => r.f);
+  } catch(e){}
+
+  const proms = st.prios.map(r => r.avgTotal).filter(v => v > 0);
+  st.promedioCorteFunciones = proms.length ? proms.reduce((a,b)=>a+b,0) / proms.length : 0;
+  st.prios.forEach(r => {
+    r.incluida = st.promedioCorteFunciones > 0 ? r.avgTotal >= st.promedioCorteFunciones : true;
+  });
+  st.prios.sort((a,b)=>b.avgTotal-a.avgTotal);
 
   if(!st.prios.length){
     // Último recurso: mostrar error
@@ -483,11 +547,27 @@ function renderStep1(){
       <button class="btn btn-outline" onclick="showStep(0)">← Volver</button>`;
   }
 
-  const calificadas = Object.keys(st.evals).length;
-  const total = st.prios.length;
-  const pct = Math.round((calificadas/total)*100);
+  const incluidas = st.prios.filter(r => r.incluida);
+  const calificadas = incluidas.filter(r => st.evals[st.prios.indexOf(r)]).length;
+  const total = incluidas.length;
+  const pct = total ? Math.round((calificadas/total)*100) : 0;
+
+  const prioridadRows = st.prios.map((r,i)=>{
+    const bajo = st.promedioCorteFunciones > 0 && r.avgTotal < st.promedioCorteFunciones;
+    return `<tr style="${r.incluida?'':'opacity:.58'}">
+      <td style="font-size:0.84rem;max-width:360px">${i+1}. ${esc(r.f)}</td>
+      <td style="text-align:center;font-weight:700">${r.puntajeEmpleado ? r.puntajeEmpleado.toFixed(1) : '-'}</td>
+      <td style="text-align:center;font-weight:700">${r.puntajeJefe ? r.puntajeJefe.toFixed(1) : '-'}</td>
+      <td style="text-align:center;font-weight:800;color:${bajo?'var(--red)':'var(--green)'}">${r.avgTotal ? r.avgTotal.toFixed(1) : '-'}</td>
+      <td style="text-align:center">${bajo?'<span class="badge badge-red">Bajo promedio</span>':'<span class="badge badge-green">Incluida</span>'}</td>
+      <td style="text-align:center">
+        <button class="btn ${r.incluida?'btn-outline':'btn-yellow'} btn-sm" onclick="toggleFuncionIncluida(${i})">${r.incluida?'Quitar':'Incluir'}</button>
+      </td>
+    </tr>`;
+  }).join('');
 
   const rows = st.prios.map((r,i)=>{
+    if(!r.incluida) return '';
     const cur = st.evals[i];
     const opts = ESCALA.map(e=>`
       <label>
@@ -537,11 +617,29 @@ function renderStep1(){
 
     <div class="alert" style="background:rgba(99,102,241,0.07);border-color:rgba(99,102,241,0.2);color:#4338ca;margin-bottom:14px">
       <span>📐</span>
-      <span>Funciones priorizadas: las <strong>${total}</strong> más relevantes según calificación del período.</span>
+      <span>Promedio de importancia: <strong>${st.promedioCorteFunciones.toFixed(1)}</strong>. Se promedia lo calificado por el empleado y por el jefe. Las funciones bajo ese promedio quedan fuera, salvo inclusión manual del evaluador.</span>
+    </div>
+
+    <div class="card" style="padding:0;overflow:hidden;margin-bottom:16px">
+      <div style="overflow-x:auto">
+        <table style="width:100%;border-collapse:collapse">
+          <thead>
+            <tr>
+              <th>Función</th>
+              <th style="text-align:center">Empleado</th>
+              <th style="text-align:center">Jefe</th>
+              <th style="text-align:center">Prom.</th>
+              <th style="text-align:center">Estado</th>
+              <th style="text-align:center">Manual</th>
+            </tr>
+          </thead>
+          <tbody>${prioridadRows}</tbody>
+        </table>
+      </div>
     </div>
 
     <div class="card" style="padding:18px 22px">
-      ${rows}
+      ${rows || '<div class="alert alert-error" style="margin-bottom:0"><span>⚠️</span><span>No hay funciones incluidas. Incluye al menos una función para poder evaluar desempeño.</span></div>'}
     </div>
 
     <div style="display:flex;gap:10px;flex-wrap:wrap">
@@ -550,11 +648,17 @@ function renderStep1(){
     </div>`;
 }
 
+function toggleFuncionIncluida(idx){
+  st.prios[idx].incluida = !st.prios[idx].incluida;
+  render();
+}
+
 function setEval(idx, val){
   st.evals[idx] = val;
   // Actualizar barra de progreso
-  const calificadas = Object.keys(st.evals).length;
-  const pct = Math.round((calificadas/st.prios.length)*100);
+  const incluidas = st.prios.filter(r => r.incluida);
+  const calificadas = incluidas.filter(r => st.evals[st.prios.indexOf(r)]).length;
+  const pct = incluidas.length ? Math.round((calificadas/incluidas.length)*100) : 0;
   const fill = document.getElementById('prog-fill');
   const lbl  = document.getElementById('pct-lbl');
   if(fill) fill.style.width = pct+'%';
@@ -565,11 +669,16 @@ function setEval(idx, val){
 }
 
 function calcularResultado(){
-  const faltantes = st.prios.filter((_,i)=>!st.evals[i]);
+  const incluidas = st.prios.filter(r => r.incluida);
+  if(!incluidas.length){
+    alert('Incluye al menos una función para evaluar desempeño.');
+    return;
+  }
+  const faltantes = incluidas.filter(r=>!st.evals[st.prios.indexOf(r)]);
   if(faltantes.length > 0){
     if(!confirm(`Faltan ${faltantes.length} función(es) por calificar.\n¿Continuar de todas formas?`)) return;
   }
-  const vals = st.prios.map((_,i)=>st.evals[i]||0).filter(v=>v>0);
+  const vals = incluidas.map(r=>st.evals[st.prios.indexOf(r)]||0).filter(v=>v>0);
   const prom = vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : 0;
   const {nivel, color} = nivelInfo(prom);
   st.lastResult = {prom, nivel, color, vals};
@@ -579,11 +688,14 @@ function calcularResultado(){
 /* ─── PASO 2: RESULTADO + GUARDAR ─── */
 function renderStep2(){
   const r = st.lastResult;
-  const rows = st.prios.map((p,i)=>{
+  const incluidas = st.prios.filter(p => p.incluida);
+  const rows = incluidas.map((p,rowIdx)=>{
+    const i = st.prios.indexOf(p);
     const v = st.evals[i];
     const colV = !v?'#bbb':v>=8?'#1a6639':v>=6?'#8a5a00':'#8b2020';
     return `<tr>
-      <td style="font-size:0.86rem">${i+1}. ${esc(p.f)}</td>
+      <td style="font-size:0.86rem">${rowIdx+1}. ${esc(p.f)}</td>
+      <td style="text-align:center;font-weight:700">${p.avgTotal ? p.avgTotal.toFixed(1) : '-'}</td>
       <td style="text-align:center;font-size:1.1rem;font-weight:700;color:${colV}">${v||'—'}</td>
     </tr>`;
   }).join('');
@@ -599,7 +711,7 @@ function renderStep2(){
         <div style="font-size:0.82rem;font-weight:600;color:${r.color};margin-top:4px">${r.nivel}</div>
       </div>
       <div class="card" style="padding:18px;margin:0;text-align:center">
-        <div style="font-size:2.4rem;font-weight:700;color:var(--dark);line-height:1">${st.prios.length}</div>
+        <div style="font-size:2.4rem;font-weight:700;color:var(--dark);line-height:1">${incluidas.length}</div>
         <div style="font-size:0.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-top:4px">Funciones evaluadas</div>
       </div>
       <div class="card" style="padding:18px;margin:0;text-align:center">
@@ -614,6 +726,13 @@ function renderStep2(){
       </div>
       <div style="overflow-x:auto">
         <table style="width:100%;border-collapse:collapse">
+          <thead>
+            <tr>
+              <th>Función</th>
+              <th style="text-align:center">Imp.</th>
+              <th style="text-align:center">Calif.</th>
+            </tr>
+          </thead>
           <tbody>${rows}</tbody>
         </table>
       </div>
@@ -637,8 +756,19 @@ async function guardar(){
   btn.innerHTML = '<span class="spinner"></span> Guardando…';
 
   const r = st.lastResult;
-  const vals = st.prios.map((_,i)=>st.evals[i]||0).filter(v=>v>0);
+  const incluidas = st.prios.filter(p => p.incluida);
+  const vals = incluidas.map(p=>st.evals[st.prios.indexOf(p)]||0).filter(v=>v>0);
   const prom = vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : 0;
+  const funcionesJson = st.prios.map((p,i)=>({
+    idx: p.idx,
+    descripcion_funcion: p.f,
+    puntaje_empleado: p.puntajeEmpleado,
+    puntaje_jefe: p.puntajeJefe,
+    promedio_importancia: parseFloat((p.avgTotal || 0).toFixed(2)),
+    promedio_corte_importancia: parseFloat((st.promedioCorteFunciones || 0).toFixed(2)),
+    incluida: p.incluida,
+    calificacion_evaluador: st.evals[i] || null
+  }));
 
   try{
     // Insertar cabecera en evaluaciones con tipo
@@ -649,17 +779,22 @@ async function guardar(){
       nombre_evaluador : st.evaluadorNombre,
       tipo             : st.rol,
       promedio         : parseFloat(prom.toFixed(2)),
-      nivel_desempeno  : r.nivel
+      nivel_desempeno  : r.nivel,
+      funciones_priorizadas: funcionesJson
     }).select().single();
     if(err1) throw err1;
 
     // Insertar detalle
-    const detalles = st.prios.map((p,i)=>({
+    const detalles = incluidas.map((p)=>{
+      const i = st.prios.indexOf(p);
+      return {
       evaluacion_id      : evalData.id,
       funcion_id         : null,
       descripcion_funcion: p.f,
-      calificacion       : st.evals[i] || 0
-    }));
+      calificacion       : st.evals[i] || 0,
+      incluida           : true
+    };
+    });
     await db.from('evaluacion_detalle').insert(detalles);
 
     mostrarExito(prom, r.nivel, r.color);
@@ -701,6 +836,7 @@ function mostrarExito(prom, nivel, color){
 /* ─── HELPERS ─── */
 function rolLabel(r){
   if(r==='jefe') return 'Jefe directo';
+  if(r==='colaborador') return 'Colaborador 360';
   if(r==='colaborador1') return 'Colaborador 1';
   if(r==='colaborador2') return 'Colaborador 2';
   if(r==='colaborador3') return 'Colaborador 3';

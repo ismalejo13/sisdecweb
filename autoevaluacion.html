@@ -234,6 +234,20 @@ function getCargoData(){
   return DATOS[st.cargoKey];
 }
 
+function esc(v){
+  return String(v ?? '').replace(/[&<>"']/g, ch => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'
+  }[ch]));
+}
+
+function empleadoKey(nombre){
+  return String(nombre || '').trim().toLowerCase().replace(/\s+/g,' ');
+}
+
+function autoYaCompletada(nombre){
+  return !!autoEmpleadoMap[empleadoKey(nombre)];
+}
+
 // ── INIT ──────────────────────────────────────────────────
 async function init(){
   const params = new URLSearchParams(window.location.search);
@@ -254,6 +268,10 @@ async function init(){
     // ── Si viene con nombre + cargo_id (desde formulario) ──
     const pNombre  = params.get('nombre');
     const pCargoId = params.get('cargo_id');
+    if(pNombre && autoYaCompletada(pNombre)){
+      showAutoFinalizada(pNombre);
+      return;
+    }
     if(pNombre && pCargoId){
       const cargoSel = cargosDisponibles.find(c => String(c.id) === String(pCargoId));
       if(cargoSel){
@@ -287,25 +305,34 @@ async function init(){
 // mapa cargo_id → nombre_empleado (de analisis_ocupacional)
 let cargoEmpleadoMap = {};
 let cargoAnalisisMap = {};
+let autoEmpleadoMap = {};
 
 async function cargarCargos(){
-  const [cargosRes, aoRes] = await Promise.all([
+  const [cargosRes, aoRes, autoRes] = await Promise.all([
     db.from('cargos')
       .select('*')
       .or(`es_global.eq.true,empresa_id.eq.${empresa.id}`)
       .order('nombre'),
     db.from('analisis_ocupacional')
       .select('cargo_id, nombre_empleado, jefe_inmediato')
+      .eq('empresa_id', empresa.id),
+    db.from('evaluaciones')
+      .select('nombre_empleado, cargo_id')
       .eq('empresa_id', empresa.id)
+      .not('promedio_auto','is',null)
   ]);
   if(!cargosRes.error && cargosRes.data) cargosDisponibles = cargosRes.data;
   // Poblar mapa cargo_id → nombre_empleado
   cargoEmpleadoMap = {};
   cargoAnalisisMap = {};
+  autoEmpleadoMap = {};
   (aoRes.data||[]).forEach(r => {
     if(r.cargo_id && r.nombre_empleado)
       cargoEmpleadoMap[r.cargo_id] = r.nombre_empleado;
     if(r.cargo_id) cargoAnalisisMap[r.cargo_id] = r;
+  });
+  (autoRes.data||[]).forEach(r => {
+    if(r.nombre_empleado) autoEmpleadoMap[empleadoKey(r.nombre_empleado)] = true;
   });
 }
 
@@ -319,6 +346,19 @@ function showError(titulo, msg){
 }
 
 // ── PASOS ─────────────────────────────────────────────────
+function showAutoFinalizada(nombre){
+  document.getElementById('app-root').innerHTML = `
+    <div class="center-screen">
+      <div class="big-icon">✓</div>
+      <h2 style="font-family:'DM Serif Display',serif;font-size:1.7rem;color:var(--dark)">Autoevaluación ya finalizada</h2>
+      <p style="color:var(--muted);max-width:440px;font-size:0.92rem">
+        ${nombre ? `<strong>${esc(nombre)}</strong> ya tiene una autoevaluación registrada.` : 'Esta autoevaluación ya fue registrada.'}
+        No es necesario volver a completarla.
+      </p>
+      <button class="btn btn-primary" style="margin-top:18px" onclick="salirAutoevaluacion()">Salir</button>
+    </div>`;
+}
+
 function stepsHTML(cur){
   const steps = ['Mi cargo','Calificar funciones','Prioridades','Autoevaluación','Resultados'];
   let h = '<div class="steps">';
@@ -342,15 +382,18 @@ function onCargoSeleccionado(cargoId){
   const cargoSel = cargosDisponibles.find(c => String(c.id) === String(cargoId));
   const analisis = cargoAnalisisMap[cargoId];
   const nombre = cargoEmpleadoMap[cargoId] || '';
+  const yaCompleto = nombre && autoYaCompletada(nombre);
   st.cargoId = cargoId || null;
   st.evalNombre = nombre;
   st.evaluador = analisis?.jefe_inmediato || cargoSel?.calificador || st.evaluador || 'Autoevaluación';
   if(inputNombre) inputNombre.value = nombre;
   if(hint){
-    hint.textContent = nombre
+    hint.textContent = yaCompleto
+      ? 'Este empleado ya completó su autoevaluación.'
+      : nombre
       ? 'Empleado registrado desde el análisis ocupacional.'
       : 'No hay empleado registrado para este cargo. Usa el formulario de análisis ocupacional primero.';
-    hint.style.color = nombre ? 'var(--muted)' : '#8b2020';
+    hint.style.color = yaCompleto || !nombre ? '#8b2020' : 'var(--muted)';
   }
 }
 
@@ -366,7 +409,7 @@ function renderStep0(){
   // Helper: label cargo with employee name if available
   function cargoLabel(c){
     const emp = cargoEmpleadoMap[c.id];
-    return emp ? `${c.nombre} · ${emp}` : c.nombre;
+    return emp ? `${c.nombre} · ${emp}${autoYaCompletada(emp) ? ' · Autoevaluación completada' : ''}` : c.nombre;
   }
 
   let optsPropios = propios.length
@@ -386,6 +429,7 @@ function renderStep0(){
             <div>
               <span style="font-size:0.9rem;font-weight:500">${c.nombre}</span>
               ${cargoEmpleadoMap[c.id]?`<span style="font-size:0.82rem;color:#6366f1;font-weight:600;margin-left:6px">· ${cargoEmpleadoMap[c.id]}</span>`:''}
+              ${cargoEmpleadoMap[c.id] && autoYaCompletada(cargoEmpleadoMap[c.id]) ? `<span style="font-size:0.72rem;color:#1a6639;background:#e8f5ee;border:1px solid rgba(26,102,57,0.15);border-radius:999px;padding:3px 8px;margin-left:6px;font-weight:700">Completada</span>` : ''}
               ${c.departamento?`<span style="font-size:0.78rem;color:var(--muted);margin-left:8px">${c.departamento}</span>`:''}
               ${c.calificador?`<span style="font-size:0.78rem;color:var(--muted);margin-left:8px">· ${c.calificador}</span>`:''}
             </div>
@@ -487,6 +531,10 @@ async function confirmCargo(){
     alert('Este cargo no tiene empleado registrado en el análisis ocupacional. Registra primero al empleado desde el formulario.');
     return;
   }
+  if(autoYaCompletada(empleadoDetectado)){
+    showAutoFinalizada(empleadoDetectado);
+    return;
+  }
   st.evalNombre = empleadoDetectado;
   st.califs = {}; st.prios = []; st.evals = {}; st.indicadores = [];
 
@@ -575,8 +623,7 @@ function calcularPrioridad(){
   }).filter(r=>r.tot>0);
   if(!res.length){ alert('Califica al menos algunas funciones primero.'); return; }
   res.sort((a,b)=>b.tot-a.tot);
-  const n=Math.min(res.length,Math.max(5,Math.ceil(res.length*0.6)));
-  st.prios=res.slice(0,n);
+  st.prios=res;
   st.allCalifs=res;
   showStep(2);
 }
@@ -586,16 +633,15 @@ function renderStep2(){
   const n=st.prios.length;
   let h=stepsHTML(2);
   h+=empBadge();
-  h+=`<div class="alert alert-success">${st.allCalifs.length} funciones calificadas. Las <strong>${n} más prioritarias</strong> serán evaluadas.</div>`;
+  h+=`<div class="alert alert-success">${st.allCalifs.length} funciones calificadas. Todas quedan guardadas para promediar su importancia con la calificación del jefe. Las funciones bajo el promedio combinado se descartarán antes de la evaluación de desempeño, salvo inclusión manual del evaluador.</div>`;
   h+='<div class="card" style="padding:0;overflow:hidden"><table class="func-table"><thead><tr><th>Función</th><th>Frec.</th><th>Consec.</th><th>Comp.</th><th style="text-align:center">Puntaje</th><th style="text-align:center">Estado</th></tr></thead><tbody>';
   st.allCalifs.forEach((r,idx)=>{
     const bc=r.tot>=20?'badge-green':r.tot>=12?'badge-amber':'badge-red';
-    const pass=idx<n;
-    h+=`<tr style="opacity:${pass?1:0.4}">
+    h+=`<tr>
       <td style="font-size:0.86rem;line-height:1.4">${idx+1}. ${r.f}</td>
       <td style="text-align:center">${r.fr}</td><td style="text-align:center">${r.co}</td><td style="text-align:center">${r.cp}</td>
       <td style="text-align:center"><span class="badge ${bc}">${r.tot}</span></td>
-      <td style="text-align:center">${pass?'<span class="badge badge-pass">Seleccionada</span>':'<span style="color:#bbb;font-size:0.8rem">—</span>'}</td>
+      <td style="text-align:center"><span class="badge badge-pass">Guardada</span></td>
     </tr>`;
   });
   h+='</tbody></table></div>';
@@ -623,7 +669,7 @@ function renderStep3(){
     <div><div class="label">Cargo</div><div style="padding:10px 0;font-size:0.92rem;font-weight:500">${d.cargo}</div></div>
     <div><div class="label">Fecha</div><div style="padding:10px 0;font-size:0.92rem">${new Date().toLocaleDateString('es-EC',{day:'2-digit',month:'long',year:'numeric'})}</div></div>
   </div></div>`;
-  h+='<div class="card"><div class="label" style="margin-bottom:16px">Califica el cumplimiento de cada función prioritaria</div>';
+  h+='<div class="card"><div class="label" style="margin-bottom:16px">Califica tu cumplimiento en cada función</div>';
   st.prios.forEach((r,i)=>{
     h+=`<div class="eval-row">
       <span style="font-size:0.9rem;line-height:1.5">${i+1}. ${r.f}</span>
@@ -843,6 +889,7 @@ async function calcularResultados(){
       // Bloquear re-evaluación en este dispositivo
       const localKey2 = 'autoeval_' + empresa.id + '_' + nombre.trim().toLowerCase().replace(/\s+/g,'_');
       localStorage.setItem(localKey2, '1');
+      autoEmpleadoMap[empleadoKey(nombre)] = true;
     }
   } catch(e){
     console.error('Error al guardar en BD:', e.message);
@@ -904,9 +951,20 @@ function renderStep4(){
   h+=`<div style="display:flex;gap:10px;flex-wrap:wrap">
     <button class="btn btn-yellow" onclick="generarExcel()">⬇ Descargar Excel</button>
     <button class="btn btn-primary" onclick="generarPDF()">⬇ Descargar PDF</button>
-    <button class="btn btn-outline" onclick="nuevaEval()">+ Nueva autoevaluación</button>
+    <button class="btn btn-outline" onclick="salirAutoevaluacion()">Salir</button>
   </div>`;
   return h;
+}
+
+function salirAutoevaluacion(){
+  document.getElementById('app-root').innerHTML = `
+    <div class="center-screen">
+      <div class="big-icon">✓</div>
+      <h2 style="font-family:'DM Serif Display',serif;font-size:1.7rem;color:var(--dark)">Proceso finalizado</h2>
+      <p style="color:var(--muted);max-width:420px;font-size:0.92rem">
+        Tu autoevaluación quedó cerrada. Puedes cerrar esta pestaña.
+      </p>
+    </div>`;
 }
 
 function nuevaEval(){

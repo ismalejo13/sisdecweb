@@ -80,6 +80,11 @@ td{padding:12px 11px;border-top:1px solid var(--border);font-size:.86rem;vertica
 .metric .lbl{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-top:6px}
 .share-link-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center}
 .share-actions{display:flex;gap:8px;flex-wrap:wrap}
+.module-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.module-link{display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;
+  padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:#fff;color:var(--dark2);
+  text-decoration:none;font-size:.78rem;font-weight:700;line-height:1.2}
+.module-link:hover{border-color:var(--yellow);background:var(--y-soft)}
 .center-screen{min-height:360px;display:flex;align-items:center;justify-content:center;text-align:center;flex-direction:column;padding:30px}
 .spinner{width:24px;height:24px;border:3px solid rgba(0,0,0,.12);border-top-color:var(--dark);border-radius:50%;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -88,6 +93,7 @@ td{padding:12px 11px;border-top:1px solid var(--border);font-size:.86rem;vertica
   .grid2,.grid3{grid-template-columns:1fr}
   .share-link-row{grid-template-columns:1fr}
   .share-actions .btn{width:100%}
+  .module-grid{grid-template-columns:1fr 1fr}
   .radio-group{grid-template-columns:1fr}
   .fn-head{grid-template-columns:1fr}
 }
@@ -124,6 +130,7 @@ const STEP_LABELS = ['Empleado','Calificación','Resultado'];
 
 let empresa = null;
 let autosPendientes = [];
+let equipoCargo = [];
 let st = {
   step: 0,
   auto: null,
@@ -132,6 +139,7 @@ let st = {
   resultados: [],
   evaluador: '',
   promedioCorte: 0,
+  promedioCorteImportancia: 0,
   promedioFinal: 0,
   nivel: '',
   color: ''
@@ -152,6 +160,30 @@ function formularioUrl(){
   url.searchParams.set('empresa', empresa?.token_acceso || '');
   return url.href;
 }
+function moduloUrl(file){
+  const url = new URL(file, window.location.href);
+  url.searchParams.set('empresa', empresa?.token_acceso || '');
+  return url.href;
+}
+function renderModulosProceso(){
+  const mods = [
+    ['1. Análisis ocupacional', 'formulario.html'],
+    ['2. Autoevaluación', 'autoevaluacion.html'],
+    ['3. Calificar funciones', 'calificacion-funciones.html'],
+    ['4. Evaluar desempeño', 'evaluacion-desempeno.html'],
+    ['5. Competencias admin', 'comportamientos-admin.html'],
+    ['6. Competencias', 'comportamientos.html'],
+    ['7. Informe', 'informe.html'],
+    ['Panel evaluador', 'sisdec-usuario.html']
+  ];
+  return `
+    <div class="card">
+      <div class="card-title">Módulos del proceso</div>
+      <div class="module-grid">
+        ${mods.map(([label, file])=>`<a class="module-link" href="${esc(moduloUrl(file))}" target="_blank" rel="noopener">${esc(label)}</a>`).join('')}
+      </div>
+    </div>`;
+}
 function stepsHTML(cur){
   let h = '<div class="steps">';
   STEP_LABELS.forEach((s,i)=>{
@@ -166,6 +198,40 @@ function nivelInfo(p){
   if(p>=7) return {nivel:'Desempeño bueno', color:'#3b6d11'};
   if(p>=5) return {nivel:'Desempeño regular', color:'var(--amber)'};
   return {nivel:'Requiere mejora', color:'var(--red)'};
+}
+
+function puntajeImportancia(f){
+  const directo = Number(f?.puntaje_prioridad ?? f?.total ?? f?.avgTotal ?? 0);
+  if(directo > 0) return directo;
+  const fr = Number(f?.frecuencia || 0);
+  const co = Number(f?.consecuencia || 0);
+  const cp = Number(f?.complejidad || 0);
+  return fr && co && cp ? fr + (co * cp) : 0;
+}
+
+function funcionKey(v){
+  return norm(v).replace(/[.,;:()]/g,'');
+}
+
+function esSinPersonasCargo(v){
+  const t = norm(v).replace(/[.\-_/]/g, '').trim();
+  return !t || ['na','n a','n/a','no aplica','ninguno','ninguna','sin personal','no tiene','0'].includes(t);
+}
+
+function parsePersonasCargo(raw){
+  if(esSinPersonasCargo(raw)) return [];
+  return String(raw || '')
+    .split(/\n|;|\s+\/\s+/)
+    .map(x => x.trim())
+    .filter(x => !esSinPersonasCargo(x))
+    .map(texto => {
+      const parts = texto.split(/\s+[–—-]\s+/);
+      return {
+        texto,
+        nombre: (parts[0] || texto).trim(),
+        cargo: parts.length > 1 ? parts.slice(1).join(' - ').trim() : ''
+      };
+    });
 }
 
 async function init(){
@@ -185,16 +251,37 @@ async function init(){
 }
 
 async function cargarPendientes(){
-  const {data, error} = await db.from('evaluaciones')
-    .select('id, empresa_id, cargo_id, nombre_empleado, nombre_evaluador, tipo, promedio, promedio_auto, nivel_desempeno, funciones_priorizadas, created_at, cargos(nombre)')
-    .eq('empresa_id', empresa.id)
-    .order('created_at', {ascending:false});
+  const [{data, error}, aoRes] = await Promise.all([
+    db.from('evaluaciones')
+      .select('id, empresa_id, cargo_id, nombre_empleado, nombre_evaluador, tipo, promedio, promedio_auto, nivel_desempeno, funciones_priorizadas, created_at, cargos(nombre)')
+      .eq('empresa_id', empresa.id)
+      .order('created_at', {ascending:false}),
+    db.from('analisis_ocupacional')
+      .select('nombre_empleado, personas_cargo, cargos(nombre)')
+      .eq('empresa_id', empresa.id)
+      .order('created_at', {ascending:false})
+  ]);
   if(error) throw error;
 
   const evaluadas = new Set((data||[]).filter(esEvaluacionJefe).map(rowKey));
   autosPendientes = (data||[])
     .filter(esAuto)
     .filter(a => !evaluadas.has(rowKey(a)));
+
+  const empleadosRegistrados = new Set((aoRes.data || []).map(r => norm(r.nombre_empleado)));
+  equipoCargo = [];
+  (aoRes.data || []).forEach(r => {
+    parsePersonasCargo(r.personas_cargo).forEach(p => {
+      equipoCargo.push({
+        jefe: r.nombre_empleado || 'Sin nombre',
+        jefeCargo: r.cargos?.nombre || '',
+        persona: p.nombre,
+        cargo: p.cargo,
+        texto: p.texto,
+        registrada: empleadosRegistrados.has(norm(p.nombre))
+      });
+    });
+  });
 }
 
 function showError(titulo, msg){
@@ -229,6 +316,7 @@ function renderStep0(){
   return `
     ${stepsHTML(0)}
     ${empBadge()}
+    ${renderModulosProceso()}
     <div class="card">
       <div class="card-title">Formulario para empleados</div>
       <p style="font-size:.9rem;color:var(--muted);margin-bottom:14px">
@@ -242,6 +330,7 @@ function renderStep0(){
         </div>
       </div>
     </div>
+    ${renderEquipoCargo()}
     <div class="card">
       <div class="card-title">Autoevaluaciones pendientes</div>
       <p style="font-size:.9rem;color:var(--muted);margin-bottom:16px">
@@ -250,6 +339,46 @@ function renderStep0(){
       ${autosPendientes.length
         ? `<div class="employee-grid">${cards}</div>`
         : `<div class="alert alert-warn" style="margin-bottom:0"><span>No hay autoevaluaciones pendientes de evaluación del jefe para esta empresa.</span></div>`}
+    </div>`;
+}
+
+function renderEquipoCargo(){
+  if(!equipoCargo.length) return '';
+  const rows = equipoCargo.map(p => `
+    <tr>
+      <td>
+        <div style="font-weight:700">${esc(p.persona)}</div>
+        <div style="font-size:.78rem;color:var(--muted)">${esc(p.cargo || p.texto)}</div>
+      </td>
+      <td>
+        <div>${esc(p.jefe)}</div>
+        <div style="font-size:.78rem;color:var(--muted)">${esc(p.jefeCargo)}</div>
+      </td>
+      <td>
+        <span class="badge ${p.registrada ? 'badge-green' : 'badge-amber'}">
+          ${p.registrada ? 'Formulario registrado' : 'Pendiente formulario'}
+        </span>
+      </td>
+    </tr>`).join('');
+
+  return `
+    <div class="card">
+      <div class="card-title">Personas a cargo registradas</div>
+      <p style="font-size:.9rem;color:var(--muted);margin-bottom:14px">
+        Estas personas fueron declaradas en los formularios de análisis ocupacional. Si aparecen como pendientes, envíales el link del formulario para completar su propio cargo y funciones.
+      </p>
+      <div style="overflow:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>Persona</th>
+              <th>Reporta a</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
     </div>`;
 }
 
@@ -300,24 +429,87 @@ async function cargarFuncionesAuto(auto){
     }));
   }
 
-  st.funciones = funciones.map((f,i)=>({
-    idx: f.idx ?? i,
-    funcion_id: f.funcion_id || null,
-    descripcion_funcion: f.descripcion_funcion || f.funcion || f.f || '',
-    frecuencia: f.frecuencia || null,
-    consecuencia: f.consecuencia || null,
-    complejidad: f.complejidad || null,
-    puntaje_prioridad: f.puntaje_prioridad ?? f.total ?? null,
-    calificacion_auto: Number(f.calificacion_auto ?? f.calificacion ?? 0),
-    incluida: true
-  })).filter(f => f.descripcion_funcion);
+  const {data: califJefeRows} = await db.from('calificacion_funciones')
+    .select('rol, calificaciones')
+    .eq('empresa_id', empresa.id)
+    .eq('cargo_id', auto.cargo_id)
+    .ilike('empleado_nombre', auto.nombre_empleado);
+
+  const rowsJefe = (califJefeRows || []).filter(r => r.rol === 'jefe');
+  const rowsImportancia = rowsJefe.length ? rowsJefe : (califJefeRows || []);
+  const jefeByIdx = {};
+  const jefeByText = {};
+  rowsImportancia.forEach(row => {
+    (row.calificaciones || []).forEach(c => {
+      const total = Number(c.total || 0);
+      if(total <= 0) return;
+      const idx = Number(c.idx);
+      if(Number.isFinite(idx)){
+        if(!jefeByIdx[idx]) jefeByIdx[idx] = [];
+        jefeByIdx[idx].push(total);
+      }
+      const key = funcionKey(c.funcion || '');
+      if(key){
+        if(!jefeByText[key]) jefeByText[key] = [];
+        jefeByText[key].push(total);
+      }
+    });
+  });
+
+  const promedioLista = arr => arr?.length ? arr.reduce((a,b)=>a+b,0) / arr.length : null;
+
+  st.funciones = funciones.map((f,i)=>{
+    const descripcion = f.descripcion_funcion || f.funcion || f.f || '';
+    const idx = Number(f.idx ?? i);
+    const puntajeEmpleado = puntajeImportancia(f);
+    const puntajeJefe = promedioLista(jefeByIdx[idx]) ?? promedioLista(jefeByText[funcionKey(descripcion)]);
+    const valores = [puntajeEmpleado, puntajeJefe].filter(v => Number(v) > 0);
+    const promedioImportancia = valores.length ? valores.reduce((a,b)=>a+b,0) / valores.length : 0;
+    return {
+      idx,
+      funcion_id: f.funcion_id || null,
+      descripcion_funcion: descripcion,
+      frecuencia: f.frecuencia || null,
+      consecuencia: f.consecuencia || null,
+      complejidad: f.complejidad || null,
+      puntaje_prioridad: puntajeEmpleado || null,
+      puntaje_jefe: puntajeJefe,
+      promedio_importancia: promedioImportancia,
+      calificacion_auto: Number(f.calificacion_auto ?? f.calificacion ?? 0),
+      incluida: true
+    };
+  }).filter(f => f.descripcion_funcion);
+
+  const proms = st.funciones.map(f => f.promedio_importancia).filter(v => v > 0);
+  st.promedioCorteImportancia = proms.length ? proms.reduce((a,b)=>a+b,0) / proms.length : 0;
+  st.funciones.forEach(f => {
+    f.incluida = st.promedioCorteImportancia > 0 ? f.promedio_importancia >= st.promedioCorteImportancia : true;
+  });
 }
 
 function renderStep1(){
   if(!st.auto) return renderStep0();
-  const total = st.funciones.length;
-  const calificadas = Object.keys(st.evals).length;
+  const incluidas = st.funciones.filter(f => f.incluida);
+  const total = incluidas.length;
+  const calificadas = incluidas.filter(f => st.evals[st.funciones.indexOf(f)]).length;
+  const prioridadRows = st.funciones.map((f,i)=>{
+    const bajo = st.promedioCorteImportancia > 0 && f.promedio_importancia < st.promedioCorteImportancia;
+    return `<tr style="${f.incluida?'':'opacity:.58'}">
+      <td style="max-width:360px">${i+1}. ${esc(f.descripcion_funcion)}</td>
+      <td style="text-align:center;font-weight:700">${f.puntaje_prioridad ? f.puntaje_prioridad.toFixed(1) : '-'}</td>
+      <td style="text-align:center;font-weight:700">${f.puntaje_jefe ? f.puntaje_jefe.toFixed(1) : '-'}</td>
+      <td style="text-align:center;font-weight:800;color:${bajo?'var(--red)':'var(--green)'}">${f.promedio_importancia ? f.promedio_importancia.toFixed(1) : '-'}</td>
+      <td style="text-align:center">${bajo?'<span class="badge badge-red">Bajo promedio</span>':'<span class="badge badge-green">Incluida</span>'}</td>
+      <td style="text-align:center">
+        <button class="btn ${f.incluida?'btn-outline':'btn-yellow'}" style="padding:7px 12px;font-size:.78rem" onclick="toggleFuncionEvaluacion(${i})">
+          ${f.incluida ? 'Quitar' : 'Incluir'}
+        </button>
+      </td>
+    </tr>`;
+  }).join('');
+
   const rows = st.funciones.map((f,i)=>{
+    if(!f.incluida) return '';
     const cur = st.evals[i];
     const opts = ESCALA.map(e=>`
       <label>
@@ -352,21 +544,44 @@ function renderStep1(){
     </div>
 
     <div class="alert alert-info">
-      <span>Funciones heredadas de la autoevaluación: <strong>${total}</strong>. El evaluador califica las mismas funciones priorizadas por el empleado.</span>
+      <span>Promedio de importancia: <strong>${st.promedioCorteImportancia.toFixed(1)}</strong>. Se promedia el puntaje del empleado con el puntaje del jefe. Las funciones bajo ese promedio quedan fuera, salvo que el evaluador pulse <strong>Incluir</strong>.</span>
+    </div>
+
+    <div class="card" style="padding:0;overflow:hidden">
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>Función</th>
+              <th style="text-align:center">Empleado</th>
+              <th style="text-align:center">Jefe</th>
+              <th style="text-align:center">Prom.</th>
+              <th style="text-align:center">Estado</th>
+              <th style="text-align:center">Manual</th>
+            </tr>
+          </thead>
+          <tbody>${prioridadRows}</tbody>
+        </table>
+      </div>
     </div>
 
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:12px">
-        <span class="label" style="margin-bottom:0">Calificación del evaluador</span>
+        <span class="label" style="margin-bottom:0">Calificación del evaluador (${total} funciones incluidas)</span>
         <span style="font-size:.82rem;color:var(--muted);font-weight:700">${calificadas}/${total}</span>
       </div>
-      ${rows}
+      ${rows || '<div class="alert alert-warn" style="margin-bottom:0"><span>No hay funciones incluidas. Incluye al menos una función para evaluar desempeño.</span></div>'}
     </div>
 
     <div style="display:flex;gap:10px;flex-wrap:wrap">
       <button class="btn btn-outline" onclick="showStep(0)">Atrás</button>
       <button class="btn btn-primary" onclick="calcularResultado()">Calcular promedio</button>
     </div>`;
+}
+
+function toggleFuncionEvaluacion(idx){
+  st.funciones[idx].incluida = !st.funciones[idx].incluida;
+  render();
 }
 
 function setEval(idx, val){
@@ -379,25 +594,30 @@ function calcularResultado(){
   const input = document.getElementById('inp-evaluador');
   st.evaluador = (input?.value || st.evaluador || '').trim();
   if(!st.evaluador){ alert('Ingresa el nombre del evaluador.'); return; }
-  if(st.funciones.some((_,i)=>!st.evals[i])){
+  const funcionesIncluidas = st.funciones.filter(f => f.incluida);
+  if(!funcionesIncluidas.length){
+    alert('Incluye al menos una función para evaluar desempeño.');
+    return;
+  }
+  if(funcionesIncluidas.some(f=>!st.evals[st.funciones.indexOf(f)])){
     alert('Califica todas las funciones antes de calcular el resultado.');
     return;
   }
 
-  const resultados = st.funciones.map((f,i)=>{
+  const resultados = funcionesIncluidas.map((f)=>{
+    const i = st.funciones.indexOf(f);
     const auto = Number(f.calificacion_auto || 0);
     const evaluador = Number(st.evals[i] || 0);
     return {
       ...f,
       calificacion_auto: auto,
       calificacion_evaluador: evaluador,
-      promedio_funcion: (auto + evaluador) / 2
+      promedio_funcion: auto > 0 ? (auto + evaluador) / 2 : evaluador,
+      incluida: true
     };
   });
-  const promedioCorte = resultados.reduce((s,r)=>s+r.promedio_funcion,0) / resultados.length;
-  resultados.forEach(r => r.incluida = r.promedio_funcion >= promedioCorte);
   st.resultados = resultados;
-  st.promedioCorte = promedioCorte;
+  st.promedioCorte = st.promedioCorteImportancia;
   recalcularFinal();
   showStep(2);
 }
@@ -422,19 +642,13 @@ function renderStep2(){
   if(!st.resultados.length) return renderStep1();
   const incluidas = st.resultados.filter(r=>r.incluida).length;
   const rows = st.resultados.map((r,i)=>{
-    const bajo = r.promedio_funcion < st.promedioCorte;
-    return `<tr style="${r.incluida?'':'opacity:.55'}">
+    return `<tr>
       <td style="max-width:420px">${i+1}. ${esc(r.descripcion_funcion)}</td>
+      <td style="text-align:center;font-weight:700">${r.promedio_importancia ? r.promedio_importancia.toFixed(1) : '-'}</td>
       <td style="text-align:center;font-weight:700">${r.calificacion_auto}</td>
       <td style="text-align:center;font-weight:700">${r.calificacion_evaluador}</td>
-      <td style="text-align:center;font-weight:800;color:${r.promedio_funcion>=st.promedioCorte?'var(--green)':'var(--red)'}">${r.promedio_funcion.toFixed(1)}</td>
-      <td style="text-align:center">${bajo?'<span class="badge badge-red">Bajo promedio</span>':'<span class="badge badge-green">Conservada</span>'}</td>
-      <td style="text-align:center">
-        <label class="switch">
-          <input type="checkbox" ${r.incluida?'checked':''} onchange="toggleIncluir(${i},this.checked)">
-          ${r.incluida?'Incluida':'Descartada'}
-        </label>
-      </td>
+      <td style="text-align:center;font-weight:800;color:${r.promedio_funcion>=7?'var(--green)':r.promedio_funcion>=5?'var(--amber)':'var(--red)'}">${r.promedio_funcion.toFixed(1)}</td>
+      <td style="text-align:center"><span class="badge badge-green">Evaluada</span></td>
     </tr>`;
   }).join('');
 
@@ -458,7 +672,7 @@ function renderStep2(){
     </div>
 
     <div class="alert alert-info">
-      <span>Promedio de corte: <strong>${st.promedioCorte.toFixed(1)}</strong>. Las funciones bajo ese promedio se descartan automáticamente, pero puedes reincluirlas antes de guardar.</span>
+      <span>Promedio de importancia usado como corte: <strong>${st.promedioCorteImportancia.toFixed(1)}</strong>. Las funciones evaluadas son las conservadas por el promedio empleado/jefe más las que el evaluador incluyó manualmente.</span>
     </div>
 
     <div class="card" style="padding:0;overflow:hidden">
@@ -467,11 +681,11 @@ function renderStep2(){
           <thead>
             <tr>
               <th>Función</th>
+              <th style="text-align:center">Imp.</th>
               <th style="text-align:center">Auto</th>
               <th style="text-align:center">Evaluador</th>
-              <th style="text-align:center">Prom.</th>
+              <th style="text-align:center">Desemp.</th>
               <th style="text-align:center">Estado</th>
-              <th style="text-align:center">Manual</th>
             </tr>
           </thead>
           <tbody>${rows}</tbody>
@@ -508,6 +722,9 @@ async function guardarEvaluacion(){
       consecuencia: r.consecuencia,
       complejidad: r.complejidad,
       puntaje_prioridad: r.puntaje_prioridad,
+      puntaje_jefe: r.puntaje_jefe,
+      promedio_importancia: parseFloat((r.promedio_importancia || 0).toFixed(2)),
+      promedio_corte_importancia: parseFloat((st.promedioCorteImportancia || 0).toFixed(2)),
       calificacion_auto: r.calificacion_auto,
       calificacion_evaluador: r.calificacion_evaluador,
       promedio_funcion: parseFloat(r.promedio_funcion.toFixed(2)),
@@ -572,7 +789,7 @@ function mostrarExito(id){
 }
 
 async function reiniciar(){
-  st = {step:0, auto:null, funciones:[], evals:{}, resultados:[], evaluador:'', promedioCorte:0, promedioFinal:0, nivel:'', color:''};
+  st = {step:0, auto:null, funciones:[], evals:{}, resultados:[], evaluador:'', promedioCorte:0, promedioCorteImportancia:0, promedioFinal:0, nivel:'', color:''};
   await cargarPendientes();
   showStep(0);
 }

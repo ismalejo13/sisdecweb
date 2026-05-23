@@ -123,6 +123,11 @@ select:focus,input:focus{outline:none;border-color:var(--y);box-shadow:0 0 0 4px
   border:1px solid var(--border);border-radius:10px;font-size:0.78rem;font-family:monospace;
   color:var(--muted);word-break:break-all;min-width:0;}
 .link-box span{flex:1}
+.module-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
+.module-link{display:flex;align-items:center;justify-content:center;text-align:center;padding:7px 9px;
+  border:1px solid var(--border);border-radius:8px;background:#fff;color:var(--dark2);
+  text-decoration:none;font-size:0.74rem;font-weight:700;line-height:1.2}
+.module-link:hover{background:var(--y-soft);border-color:var(--y-border)}
 
 /* SPINNER */
 .spinner{display:inline-block;width:16px;height:16px;border:2px solid rgba(0,0,0,0.1);
@@ -250,7 +255,7 @@ select:focus,input:focus{outline:none;border-color:var(--y);box-shadow:0 0 0 4px
     <div style="overflow-y:auto;flex:1;padding-right:2px">
       <!-- Sección 2: Análisis -->
       <div style="margin-bottom:16px">
-        <label class="label" id="plan-sec2-label">2. Análisis de causa del mal desempeño</label>
+        <label class="label" id="plan-sec2-label">2. CAUSAS O FACTORES DEL BAJO DESEMPEÑO</label>
         <textarea id="plan-analisis" rows="5"
           style="width:100%;padding:11px 14px;border:1px solid rgba(0,0,0,0.11);border-radius:11px;
                  font-family:'DM Sans',sans-serif;font-size:0.88rem;resize:vertical;
@@ -270,7 +275,7 @@ select:focus,input:focus{outline:none;border-color:var(--y);box-shadow:0 0 0 4px
               <tr style="background:#f5f3ee">
                 <th style="padding:9px 12px;text-align:left;font-size:0.68rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);font-weight:600;width:50%">Acción / Actividad</th>
                 <th style="padding:9px 12px;text-align:left;font-size:0.68rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);font-weight:600;width:20%">Fecha compromiso</th>
-                <th style="padding:9px 12px;text-align:left;font-size:0.68rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);font-weight:600;width:24%">Responsable</th>
+                <th style="padding:9px 12px;text-align:left;font-size:0.68rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);font-weight:600;width:24%">Responsable / Cargo</th>
                 <th style="width:6%"></th>
               </tr>
             </thead>
@@ -323,6 +328,12 @@ async function hashPassword(str){
 const _basePath = window.location.pathname.replace(/\/[^\/]*$/, '/');
 const EVAL_BASE_URL = window.location.origin + _basePath + 'sisdec-usuario.html';
 const FORM_BASE_URL = window.location.origin + _basePath + 'formulario.html';
+const AUTO_BASE_URL = window.location.origin + _basePath + 'autoevaluacion.html';
+const CALIF_FUNC_BASE_URL = window.location.origin + _basePath + 'calificacion-funciones.html';
+const DESEMPENO_BASE_URL = window.location.origin + _basePath + 'evaluacion-desempeno.html';
+const COMPORT_ADMIN_BASE_URL = window.location.origin + _basePath + 'comportamientos-admin.html';
+const COMPORT_BASE_URL = window.location.origin + _basePath + 'comportamientos.html';
+const INFORME_BASE_URL = window.location.origin + _basePath + 'informe.html';
 const { createClient } = supabase;
 const db = createClient(SUPA_URL, SUPA_KEY);
 
@@ -374,11 +385,94 @@ function copyLink(link, btn){
   });
 }
 
+function moduleUrl(base, token){
+  return `${base}?empresa=${encodeURIComponent(token)}`;
+}
+function renderModuleButtons(token){
+  const mods = [
+    ['1. Análisis ocupacional', FORM_BASE_URL],
+    ['2. Autoevaluación', AUTO_BASE_URL],
+    ['3. Calificar funciones', CALIF_FUNC_BASE_URL],
+    ['4. Evaluar desempeño', DESEMPENO_BASE_URL],
+    ['5. Competencias admin', COMPORT_ADMIN_BASE_URL],
+    ['6. Competencias', COMPORT_BASE_URL],
+    ['7. Informe', INFORME_BASE_URL],
+    ['Panel evaluador', EVAL_BASE_URL]
+  ];
+  return `<div class="module-grid">${mods.map(([label, base]) =>
+    `<a class="module-link" href="${moduleUrl(base, token)}" target="_blank" rel="noopener">${label}</a>`
+  ).join('')}</div>`;
+}
+
+function normKey(v){
+  return String(v || '').trim().toLowerCase().replace(/\s+/g,' ');
+}
+function escHtml(s){
+  return String(s||'')
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;')
+    .replace(/'/g,'&#39;');
+}
+function esAutoEval(ev){
+  return ev.tipo === 'auto' || (ev.promedio_auto !== null && ev.promedio_auto !== undefined && ev.promedio_auto !== '' && !ev.tipo);
+}
+function etiquetaTipoEval(ev){
+  const tipo = String(ev.tipo || '').toLowerCase();
+  if(esAutoEval(ev)) return 'Autoevaluación';
+  if(tipo === 'jefe' || tipo === 'evaluador') return 'Jefe directo';
+  if(tipo === 'colaborador') return 'Colaborador';
+  if(tipo.startsWith('colaborador')) return 'Colaborador ' + tipo.replace('colaborador','');
+  return tipo || 'Evaluación';
+}
+function puntajeEval(ev){
+  const v = esAutoEval(ev) ? (ev.promedio_auto ?? ev.promedio) : ev.promedio;
+  return parseFloat(v) || 0;
+}
+function consolidarEvaluaciones(evals){
+  const grupos = {};
+  (evals || []).forEach(ev => {
+    const nombre = (ev.nombre_empleado || '').trim();
+    const cargoNombre = ev.cargos?.nombre || '—';
+    const cargoId = ev.cargo_id || cargoNombre;
+    const key = `${normKey(nombre)}||${cargoId}`;
+    if(!grupos[key]){
+      grupos[key] = {
+        key,
+        empresa_id: ev.empresa_id,
+        cargo_id: ev.cargo_id,
+        cargoNombre,
+        nombreEmpleado: nombre,
+        evaluaciones: []
+      };
+    }
+    grupos[key].evaluaciones.push({
+      id: ev.id,
+      tipo: ev.tipo,
+      etiqueta: etiquetaTipoEval(ev),
+      evaluador: ev.nombre_evaluador || '',
+      promedio: puntajeEval(ev),
+      created_at: ev.created_at
+    });
+  });
+
+  return Object.values(grupos).map(g => {
+    const validas = g.evaluaciones.filter(e => e.promedio > 0);
+    const promedio = validas.length ? validas.reduce((s,e)=>s+e.promedio,0) / validas.length : 0;
+    const noAuto = g.evaluaciones.filter(e => !String(e.tipo || '').startsWith('auto') && e.etiqueta !== 'Autoevaluación');
+    g.promedio = promedio;
+    g.detalleCount = validas.length;
+    g.representativeId = (noAuto[0] || g.evaluaciones[0])?.id || '';
+    return g;
+  }).sort((a,b)=>b.promedio-a.promedio);
+}
+
 /* ─── TAB: EMPRESAS ─── */
 async function renderTabEmpresas(){
   const [{data, error}, {data: evData}] = await Promise.all([
     db.from('empresas').select('*').order('created_at',{ascending:false}),
-    db.from('evaluaciones').select('empresa_id, promedio, nombre_empleado')
+    db.from('evaluaciones').select('id, empresa_id, cargo_id, nombre_empleado, nombre_evaluador, tipo, promedio, promedio_auto, created_at, cargos(nombre)')
   ]);
   const c = document.getElementById('tab-content');
   if(error){ c.innerHTML = `<div class="alert alert-error">Error: ${error.message}</div>`; return; }
@@ -390,7 +484,7 @@ async function renderTabEmpresas(){
   const evalsByEmp = {};
   (evData||[]).forEach(ev => {
     if(!evalsByEmp[ev.empresa_id]) evalsByEmp[ev.empresa_id] = [];
-    evalsByEmp[ev.empresa_id].push(parseFloat(ev.promedio));
+    evalsByEmp[ev.empresa_id].push(ev);
   });
 
   let h = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
@@ -410,16 +504,19 @@ async function renderTabEmpresas(){
         <th style="text-align:center">Evals</th>
         <th style="text-align:center">Promedio</th>
         <th style="text-align:center">Ranking</th>
-        <th>📊 Link evaluación</th>
+        <th>📊 Accesos del proceso</th>
         <th>Acciones</th>
       </tr></thead>
       <tbody>`;
 
   data.forEach(emp => {
     const linkEval   = `${EVAL_BASE_URL}?empresa=${emp.token_acceso}`;
-    const proms      = (evalsByEmp[emp.id] || []).filter(x => !isNaN(x));
-    const evalCount  = proms.length;
-    const prom       = evalCount ? proms.reduce((a,b)=>a+b,0)/proms.length : null;
+    const evalsEmpresa = evalsByEmp[emp.id] || [];
+    const consolidados = consolidarEvaluaciones(evalsEmpresa);
+    const proms      = consolidados.map(x => x.promedio).filter(x => !isNaN(x) && x > 0);
+    const evalCount  = consolidados.length;
+    const rawEvalCount = evalsEmpresa.length;
+    const prom       = proms.length ? proms.reduce((a,b)=>a+b,0)/proms.length : null;
     const promInfo   = prom !== null ? nivelInfo(prom) : null;
 
     const cntA = proms.filter(p=>p>=8).length;
@@ -447,8 +544,8 @@ async function renderTabEmpresas(){
       </td>
       <td style="text-align:center">
         <span class="badge badge-blue" style="cursor:pointer"
-              onclick="verEvaluaciones('${emp.id}','${emp.nombre.replace(/'/g,"\\'")}')">
-          ${evalCount}
+          onclick="verEvaluaciones('${emp.id}','${emp.nombre.replace(/'/g,"\\'")}')">
+          ${rawEvalCount}
         </span>
       </td>
       <td style="text-align:center">
@@ -465,6 +562,7 @@ async function renderTabEmpresas(){
           <button class="btn btn-primary btn-xs" onclick="copyLink('${linkEval}',this)">📋 Copiar</button>
           <a href="${linkEval}" target="_blank" class="btn btn-outline btn-xs">🔗 Abrir</a>
         </div>
+        ${renderModuleButtons(emp.token_acceso)}
       </td>
       <td>
         <div style="display:flex;flex-direction:column;gap:5px">
@@ -479,6 +577,10 @@ async function renderTabEmpresas(){
           <button class="btn btn-outline btn-xs"
                   onclick="verOrganigramaEmpresa('${emp.id}','${emp.nombre.replace(/'/g,"\\'")}')">
             🏗️ Organigrama
+          </button>
+          <button class="btn btn-outline btn-xs"
+                  onclick="editarEmpresa('${emp.id}')">
+            Modificar info
           </button>
           <button class="btn btn-danger btn-xs"
                   onclick="eliminarEmpresa('${emp.id}','${emp.nombre.replace(/'/g,"\\'")}')">
@@ -695,21 +797,33 @@ async function verRankingEmpresa(empId, empNombre){
   body.innerHTML = '<div style="text-align:center;padding:20px"><span class="spinner"></span></div>';
   modal.style.display = 'flex';
   document.getElementById('modal-eval-title').textContent = empNombre + ' · Ranking de empleados';
-  document.getElementById('modal-eval-sub').textContent   = 'Ordenados por promedio, de mayor a menor';
+  document.getElementById('modal-eval-sub').textContent   = 'Promedio consolidado por empleado y cargo';
+  document.getElementById('modal-eval-actions').innerHTML = `
+    <button class="btn btn-outline" onclick="document.getElementById('modal-eval').style.display='none'">Cerrar</button>
+  `;
 
-  const {data} = await db.from('evaluaciones')
-    .select('id, nombre_empleado, nombre_evaluador, promedio, cargos(nombre)')
-    .eq('empresa_id', empId)
-    .order('promedio', {ascending:false});
+  const [{data}, {data:emp}] = await Promise.all([
+    db.from('evaluaciones')
+      .select('id, empresa_id, cargo_id, nombre_empleado, nombre_evaluador, tipo, promedio, promedio_auto, created_at, cargos(nombre)')
+      .eq('empresa_id', empId)
+      .order('created_at', {ascending:false}),
+    db.from('empresas').select('token_acceso').eq('id', empId).single()
+  ]);
 
   if(!data?.length){
     body.innerHTML = '<div class="empty-state"><div class="ei">📋</div><p>Sin evaluaciones aún.</p></div>';
     return;
   }
 
-  const cntA = data.filter(e=>parseFloat(e.promedio)>=8).length;
-  const cntC = 0;
-  const cntF = data.filter(e=>parseFloat(e.promedio)<8).length;
+  const ranking = consolidarEvaluaciones(data);
+  window._rankingConsolidado = {};
+  ranking.forEach((r,i)=>{
+    r.empresaToken = emp?.token_acceso || '';
+    window._rankingConsolidado['rk_'+i] = r;
+  });
+
+  const cntA = ranking.filter(e=>e.promedio>=8).length;
+  const cntF = ranking.filter(e=>e.promedio>0 && e.promedio<8).length;
 
   let h = `<div style="display:flex;gap:10px;margin-bottom:18px;flex-wrap:wrap">
     <div class="kpi" style="padding:12px 16px;flex:1;min-width:120px">
@@ -738,24 +852,29 @@ async function verRankingEmpresa(empId, empNombre){
     </tr></thead>
     <tbody>`;
 
-  data.forEach((ev, i) => {
+  ranking.forEach((ev, i) => {
+    const key = 'rk_'+i;
     const p = parseFloat(ev.promedio)||0;
     const n = nivelInfo(p);
     const esSobresaliente = p >= 8;
     const esInsuficiente  = p < 8 && p > 0;
     const planBtn = (esSobresaliente || esInsuficiente)
-      ? `<button class="btn btn-xs ${esSobresaliente?'btn-yellow':'btn-danger'}" style="margin-top:4px"
-                 onclick="generarPlanMejoramiento('${ev.id}','${(ev.nombre_empleado||'').replace(/'/g,"\\'")}',${esSobresaliente})">
+      ? `<button class="btn btn-xs ${esSobresaliente?'btn-yellow':'btn-danger'}"
+                 onclick="generarPlanMejoramiento('${ev.representativeId}','${(ev.nombreEmpleado||'').replace(/'/g,"\\'")}',${esSobresaliente},${p.toFixed(2)})">
            ${esSobresaliente ? '⭐ Plan desarrollo' : '📋 Plan mejora'}
          </button>`
       : '';
+    const reevaluacionBtn = esInsuficiente
+      ? `<button class="btn btn-xs btn-primary" onclick="abrirReevaluacion360('${key}')">🔄 Reevaluación 360</button>`
+      : '';
+    const detalleTexto = `${ev.detalleCount} registro${ev.detalleCount===1?'':'s'}: ${ev.evaluaciones.map(x=>x.etiqueta).join(' + ')}`;
     h += `<tr>
       <td style="text-align:center;font-size:0.82rem;color:var(--muted);font-weight:600">${i+1}</td>
       <td>
-        <div style="font-weight:600">${ev.nombre_empleado}</div>
-        <div style="font-size:0.75rem;color:var(--muted)">${ev.nombre_evaluador||''}</div>
+        <div style="font-weight:600">${ev.nombreEmpleado}</div>
+        <div style="font-size:0.75rem;color:var(--muted)">${detalleTexto}</div>
       </td>
-      <td style="font-size:0.84rem;color:var(--muted)">${ev.cargos?.nombre||'—'}</td>
+      <td style="font-size:0.84rem;color:var(--muted)">${ev.cargoNombre||'—'}</td>
       <td style="text-align:center">
         <div style="display:flex;flex-direction:column;align-items:center;gap:4px">
           <span style="font-weight:700;font-size:1rem;color:${n.color}">${p.toFixed(1)}</span>
@@ -769,8 +888,9 @@ async function verRankingEmpresa(empId, empNombre){
       </td>
       <td>
         <div style="display:flex;flex-direction:column;gap:4px">
-          <button class="btn btn-outline btn-xs" onclick="verDetalleEval('${ev.id}')">Ver detalle</button>
+          <button class="btn btn-outline btn-xs" onclick="verDetalleRankingConsolidado('${key}')">Ver detalle</button>
           ${planBtn}
+          ${reevaluacionBtn}
         </div>
       </td>
     </tr>`;
@@ -778,6 +898,168 @@ async function verRankingEmpresa(empId, empNombre){
 
   h += '</tbody></table>';
   body.innerHTML = h;
+}
+
+function verDetalleRankingConsolidado(key){
+  const item = window._rankingConsolidado?.[key];
+  if(!item) return;
+  const modal = document.getElementById('modal-eval');
+  const body  = document.getElementById('modal-eval-body');
+  modal.style.display = 'flex';
+  document.getElementById('modal-eval-title').textContent = item.nombreEmpleado;
+  document.getElementById('modal-eval-sub').textContent = `${item.cargoNombre || ''} · Promedio consolidado`;
+
+  const n = nivelInfo(item.promedio);
+  const componentes = item.evaluaciones
+    .sort((a,b)=>String(a.etiqueta).localeCompare(String(b.etiqueta)))
+    .map(ev => {
+      const ni = nivelInfo(ev.promedio);
+      return `<tr>
+        <td><span class="badge badge-blue">${ev.etiqueta}</span></td>
+        <td>${ev.evaluador || '—'}</td>
+        <td style="text-align:center"><span class="badge ${ni.cls}">${ev.promedio.toFixed(1)}</span></td>
+        <td style="text-align:right">
+          <button class="btn btn-outline btn-xs" onclick="verDetalleEval('${ev.id}')">Funciones</button>
+        </td>
+      </tr>`;
+    }).join('');
+
+  body.innerHTML = `
+    <div class="grid3" style="gap:10px;margin-bottom:18px">
+      <div class="kpi" style="padding:14px">
+        <div class="kpi-icon">📊</div>
+        <div>
+          <div class="kpi-val" style="font-size:1.6rem;color:${n.color}">${item.promedio.toFixed(1)}</div>
+          <div class="kpi-lbl">Promedio final</div>
+        </div>
+      </div>
+      <div class="kpi" style="padding:14px">
+        <div class="kpi-icon">🧾</div>
+        <div>
+          <div class="kpi-val" style="font-size:1.6rem">${item.detalleCount}</div>
+          <div class="kpi-lbl">Evaluaciones</div>
+        </div>
+      </div>
+      <div class="kpi" style="padding:14px">
+        <div class="kpi-icon">🏆</div>
+        <div>
+          <span class="badge ${n.cls}">${n.letra} · ${n.label}</span>
+          <div class="kpi-lbl" style="margin-top:6px">Nivel</div>
+        </div>
+      </div>
+    </div>
+    <div class="alert alert-info">
+      <span>El ranking muestra una sola fila porque consolida las evaluaciones del mismo empleado y cargo. Aquí puedes ver qué registros componen el promedio.</span>
+    </div>
+    <div class="card" style="padding:0;overflow:hidden">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Tipo</th>
+            <th>Evaluador</th>
+            <th style="text-align:center">Promedio</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>${componentes}</tbody>
+      </table>
+    </div>`;
+
+  document.getElementById('modal-eval-actions').innerHTML = `
+    <button class="btn btn-outline" onclick="document.getElementById('modal-eval').style.display='none'">Cerrar</button>
+  `;
+}
+
+async function abrirReevaluacion360(key){
+  const item = window._rankingConsolidado?.[key];
+  if(!item) return;
+  const body = document.getElementById('modal-eval-body');
+  document.getElementById('modal-eval-title').textContent = 'Reevaluación 360';
+  document.getElementById('modal-eval-sub').textContent = `${item.nombreEmpleado} · ${item.cargoNombre || ''}`;
+  body.innerHTML = '<div style="text-align:center;padding:20px"><span class="spinner"></span></div>';
+  document.getElementById('modal-eval-actions').innerHTML = `
+    <button class="btn btn-outline" onclick="document.getElementById('modal-eval').style.display='none'">Cerrar</button>
+  `;
+
+  const {data: ao} = await db.from('analisis_ocupacional')
+    .select('nombre_empleado, cargo_id, cargos(nombre)')
+    .eq('empresa_id', item.empresa_id)
+    .order('nombre_empleado');
+
+  const vistos = new Set();
+  const colaboradores = (ao || [])
+    .filter(r => r.nombre_empleado && normKey(r.nombre_empleado) !== normKey(item.nombreEmpleado))
+    .filter(r => {
+      const k = normKey(r.nombre_empleado);
+      if(vistos.has(k)) return false;
+      vistos.add(k);
+      return true;
+    });
+
+  window._reevaluacion360Actual = { item, colaboradores };
+
+  if(!colaboradores.length){
+    body.innerHTML = `<div class="alert alert-error">No hay otros colaboradores registrados en el análisis ocupacional de esta empresa. Regístralos primero desde el formulario.</div>`;
+    return;
+  }
+
+  const rows = colaboradores.map((c,i)=>`
+    <label style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:#fff;cursor:pointer">
+      <input type="checkbox" value="${i}" class="chk-reeval360" style="width:auto">
+      <span>
+        <strong>${c.nombre_empleado}</strong>
+        <span style="display:block;font-size:0.78rem;color:var(--muted)">${c.cargos?.nombre || 'Cargo sin registrar'}</span>
+      </span>
+    </label>`).join('');
+
+  body.innerHTML = `
+    <div class="alert alert-info">
+      <span>Selecciona colaboradores ya registrados dentro de la empresa. El sistema generará links de reevaluación de desempeño 360, sin escribir nombres manualmente.</span>
+    </div>
+    <div class="card">
+      <div class="label" style="margin-bottom:10px">Colaboradores disponibles</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px">${rows}</div>
+    </div>
+    <div id="reeval360-links"></div>`;
+
+  document.getElementById('modal-eval-actions').innerHTML = `
+    <button class="btn btn-primary" onclick="generarLinksReevaluacion360()">Generar links</button>
+    <button class="btn btn-outline" onclick="document.getElementById('modal-eval').style.display='none'">Cerrar</button>
+  `;
+}
+
+function generarLinksReevaluacion360(){
+  const ctx = window._reevaluacion360Actual;
+  if(!ctx) return;
+  const seleccionados = Array.from(document.querySelectorAll('.chk-reeval360:checked'))
+    .map(chk => ctx.colaboradores[Number(chk.value)])
+    .filter(Boolean);
+  if(!seleccionados.length){ alert('Selecciona al menos un colaborador.'); return; }
+
+  const html = seleccionados.map((c,i)=>{
+    const url = new URL(DESEMPENO_BASE_URL);
+    url.searchParams.set('empresa', ctx.item.empresaToken || '');
+    url.searchParams.set('empleado', ctx.item.nombreEmpleado || '');
+    if(ctx.item.cargo_id) url.searchParams.set('cargo_id', ctx.item.cargo_id);
+    url.searchParams.set('evaluador', c.nombre_empleado || '');
+    url.searchParams.set('rol', 'colaborador');
+    url.searchParams.set('reevaluacion', '360');
+    const link = url.href;
+    return `<div style="padding:12px;border:1px solid var(--border);border-radius:10px;background:#fff;margin-bottom:8px">
+      <div style="font-weight:700;margin-bottom:6px">${i+1}. ${c.nombre_empleado}</div>
+      <div class="link-box"><span>${link}</span></div>
+      <div style="display:flex;gap:6px;margin-top:6px">
+        <button class="btn btn-primary btn-xs" onclick="copyLink('${link}',this)">📋 Copiar</button>
+        <a class="btn btn-outline btn-xs" href="${link}" target="_blank" rel="noopener">Abrir</a>
+      </div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('reeval360-links').innerHTML = `
+    <div class="card">
+      <div class="label" style="margin-bottom:10px">Links de reevaluación 360</div>
+      ${html}
+    </div>`;
 }
 
 /* ─── TAB: EVALUACIONES ─── */
@@ -835,7 +1117,7 @@ async function renderTabEvaluaciones(filtroEmpresaId=null, filtroNombre=null){
       <td>
         <div style="display:flex;flex-direction:column;gap:5px">
           <button class="btn btn-outline btn-xs" onclick="verDetalleEval('${ev.id}')">Ver detalle</button>
-          ${(()=>{ const esSob = p>=8; const esIns = p<8&&p>0; return (esSob||esIns)?`<button class="btn btn-xs ${esSob?'btn-yellow':'btn-danger'}" onclick="generarPlanMejoramiento('${ev.id}','${ev.nombre_empleado.replace(/'/g,"\\'")}',${esSob})">${esSob?'⭐ Plan desarrollo':'📋 Plan mejora'}</button>`:''; })()}
+          ${(()=>{ const esSob = p>=8; const esIns = p<8&&p>0; return (esSob||esIns)?`<button class="btn btn-xs ${esSob?'btn-yellow':'btn-danger'}" onclick="generarPlanMejoramiento('${ev.id}','${ev.nombre_empleado.replace(/'/g,"\\'")}',${esSob},${p.toFixed(2)})">${esSob?'⭐ Plan desarrollo':'📋 Plan mejora'}</button>`:''; })()}
           <button class="btn btn-danger btn-xs"
                   onclick="eliminarEvaluacion('${ev.id}','${ev.nombre_empleado.replace(/'/g,"\\'")}')">
             🗑 Eliminar
@@ -1207,6 +1489,8 @@ async function crearEmpresa(){
           <button class="btn btn-primary btn-sm" onclick="copyLink('${linkEval}',this)">📋 Copiar link</button>
           <a href="${linkEval}" target="_blank" class="btn btn-outline btn-sm">🔗 Abrir</a>
         </div>
+        <div class="label" style="margin:14px 0 6px">Módulos del proceso</div>
+        ${renderModuleButtons(token)}
       </div>`;
   } catch(e){
     document.getElementById('ne-msg').innerHTML = `<div class="alert alert-error">Error: ${e.message}</div>`;
@@ -1214,6 +1498,84 @@ async function crearEmpresa(){
     btn.innerHTML = 'Crear empresa y generar link →';
     btn.disabled  = false;
   }
+}
+
+async function editarEmpresa(id){
+  const modal = document.getElementById('modal-eval');
+  const body = document.getElementById('modal-eval-body');
+  document.getElementById('modal-eval-title').textContent = 'Modificar información de empresa';
+  document.getElementById('modal-eval-sub').textContent = 'Actualiza los datos administrativos sin cambiar los links existentes';
+  body.innerHTML = '<div style="text-align:center;padding:20px"><span class="spinner"></span></div>';
+  document.getElementById('modal-eval-actions').innerHTML = `
+    <button class="btn btn-outline" onclick="document.getElementById('modal-eval').style.display='none'">Cerrar</button>
+  `;
+  modal.style.display = 'flex';
+
+  const {data: emp, error} = await db.from('empresas').select('*').eq('id', id).single();
+  if(error || !emp){
+    body.innerHTML = '<div class="alert alert-error">No se pudo cargar la empresa.</div>';
+    return;
+  }
+
+  body.innerHTML = `
+    <div class="card">
+      <div class="grid2" style="gap:14px">
+        <div><label class="label">Nombre de la empresa *</label>
+          <input type="text" id="ee-nombre" value="${escHtml(emp.nombre)}"/></div>
+        <div><label class="label">RUC / NIT</label>
+          <input type="text" id="ee-ruc" value="${escHtml(emp.ruc)}"/></div>
+        <div><label class="label">Ciudad</label>
+          <input type="text" id="ee-ciudad" value="${escHtml(emp.ciudad)}"/></div>
+        <div><label class="label">Sector / Industria</label>
+          <input type="text" id="ee-sector" value="${escHtml(emp.sector)}"/></div>
+        <div><label class="label">Responsable de RRHH *</label>
+          <input type="text" id="ee-responsable" value="${escHtml(emp.responsable)}"/></div>
+        <div><label class="label">Cargo del responsable</label>
+          <input type="text" id="ee-cargo-resp" value="${escHtml(emp.cargo_responsable)}"/></div>
+        <div><label class="label">Email de contacto</label>
+          <input type="email" id="ee-email" value="${escHtml(emp.email_contacto)}"/></div>
+        <div><label class="label">Token de acceso</label>
+          <input type="text" value="${escHtml(emp.token_acceso)}" readonly style="color:var(--muted)"/></div>
+      </div>
+      <div id="ee-msg" style="margin-top:12px"></div>
+    </div>`;
+  document.getElementById('modal-eval-actions').innerHTML = `
+    <button class="btn btn-primary" id="btn-ee-guardar" onclick="guardarEdicionEmpresa('${id}')">Guardar cambios</button>
+    <button class="btn btn-outline" onclick="document.getElementById('modal-eval').style.display='none'">Cerrar</button>
+  `;
+}
+
+async function guardarEdicionEmpresa(id){
+  const nombre = document.getElementById('ee-nombre').value.trim();
+  const responsable = document.getElementById('ee-responsable').value.trim();
+  if(!nombre || !responsable){
+    alert('Nombre de empresa y responsable son obligatorios.');
+    return;
+  }
+  const btn = document.getElementById('btn-ee-guardar');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner" style="border-top-color:#fff"></span> Guardando...';
+  const payload = {
+    nombre,
+    ruc: document.getElementById('ee-ruc').value.trim() || null,
+    ciudad: document.getElementById('ee-ciudad').value.trim() || null,
+    sector: document.getElementById('ee-sector').value.trim() || null,
+    responsable,
+    cargo_responsable: document.getElementById('ee-cargo-resp').value.trim() || null,
+    email_contacto: document.getElementById('ee-email').value.trim() || null
+  };
+  const {error} = await db.from('empresas').update(payload).eq('id', id);
+  btn.disabled = false;
+  btn.innerHTML = 'Guardar cambios';
+  if(error){
+    document.getElementById('ee-msg').innerHTML = `<div class="alert alert-error">Error: ${error.message}</div>`;
+    return;
+  }
+  document.getElementById('ee-msg').innerHTML = '<div class="alert alert-success">✓ Información actualizada.</div>';
+  setTimeout(()=>{
+    document.getElementById('modal-eval').style.display='none';
+    showTab('empresas');
+  }, 700);
 }
 
 /* ─── ELIMINAR EMPRESA ─── */
@@ -1449,11 +1811,62 @@ async function generarInformeTabular(empId, empNombre){
 
 /* ─── PLAN INDIVIDUAL DE MEJORAMIENTO / DESARROLLO ─── */
 // Estado global del plan abierto
-let _planEvalId = null, _planEsSobresaliente = false, _planData = null;
+let _planEvalId = null, _planEsSobresaliente = false, _planData = null, _planPuntaje = 0, _planResponsables = [];
 
-async function generarPlanMejoramiento(evalId, empleadoNombre, esSobresaliente){
+function planEscHtml(s){
+  return String(s||'')
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;')
+    .replace(/'/g,'&#39;');
+}
+
+async function cargarResponsablesPlan(ev){
+  const vistos = new Set();
+  const responsables = [];
+  const addResp = (nombre, cargo) => {
+    const n = String(nombre || '').trim();
+    if(!n) return;
+    const c = String(cargo || 'Cargo sin registrar').trim();
+    const value = `${c} · ${n}`;
+    const key = normKey(value);
+    if(vistos.has(key)) return;
+    vistos.add(key);
+    responsables.push({value, label:value});
+  };
+
+  addResp(ev.nombre_empleado, ev.cargos?.nombre);
+
+  try{
+    const {data} = await db.from('analisis_ocupacional')
+      .select('nombre_empleado, cargos(nombre)')
+      .eq('empresa_id', ev.empresa_id)
+      .order('nombre_empleado');
+    (data || []).forEach(r => addResp(r.nombre_empleado, r.cargos?.nombre));
+  } catch(e){}
+
+  _planResponsables = responsables.sort((a,b)=>a.label.localeCompare(b.label));
+}
+
+function opcionesResponsablePlan(valorActual=''){
+  const actual = String(valorActual || '').trim();
+  const existe = _planResponsables.some(r => r.value === actual);
+  let html = `<option value="">Seleccionar responsable...</option>`;
+  if(actual && !existe){
+    html += `<option value="${planEscHtml(actual)}" selected>${planEscHtml(actual)} (guardado)</option>`;
+  }
+  html += _planResponsables.map(r =>
+    `<option value="${planEscHtml(r.value)}" ${r.value===actual?'selected':''}>${planEscHtml(r.label)}</option>`
+  ).join('');
+  if(!_planResponsables.length && !actual){
+    html = `<option value="">Sin responsables registrados</option>`;
+  }
+  return html;
+}
+
+async function generarPlanMejoramiento(evalId, empleadoNombre, esSobresaliente, puntajePlan=null){
   _planEvalId = evalId;
-  _planEsSobresaliente = esSobresaliente;
   _planData = null;
 
   // Cerrar el modal de ranking si está abierto
@@ -1461,27 +1874,26 @@ async function generarPlanMejoramiento(evalId, empleadoNombre, esSobresaliente){
   const modal = document.getElementById('modal-plan');
   modal.style.display = 'flex';
 
-  // Títulos
-  const titulo = esSobresaliente
-    ? 'Plan Individual de Desarrollo y Reconocimiento'
-    : 'Plan Individual de Mejoramiento del Desempeño';
-  document.getElementById('plan-titulo').textContent = titulo;
-  document.getElementById('plan-sec2-label').textContent = esSobresaliente
-    ? '2. Fortalezas y logros destacados'
-    : '2. Análisis de causa del mal desempeño';
-  document.getElementById('plan-sec3-label').textContent = esSobresaliente
-    ? '3. Plan de acción de desarrollo y reconocimiento'
-    : '3. Plan de acción de mejoramiento del desempeño';
-
   // Cargar datos de la evaluación
   const {data: ev} = await db.from('evaluaciones')
     .select('*, empresas(nombre), cargos(nombre)')
     .eq('id', evalId).single();
   if(!ev){ alert('No se encontró la evaluación.'); modal.style.display='none'; return; }
 
-  const p = parseFloat(ev.promedio)||0;
+  const p = parseFloat(puntajePlan ?? ev.promedio)||0;
+  _planPuntaje = p;
+  _planEsSobresaliente = p >= 8;
   const n = nivelInfo(p);
   const hoy = new Date(ev.created_at).toLocaleDateString('es-EC',{day:'2-digit',month:'2-digit',year:'numeric'});
+
+  const titulo = _planEsSobresaliente
+    ? 'Plan Individual de Desarrollo y Reconocimiento'
+    : 'Plan Individual de Mejoramiento del Desempeño';
+  document.getElementById('plan-titulo').textContent = titulo;
+  document.getElementById('plan-sec2-label').textContent = '2. CAUSAS O FACTORES DEL BAJO DESEMPEÑO';
+  document.getElementById('plan-sec3-label').textContent = _planEsSobresaliente
+    ? '3. Plan de acción de desarrollo y reconocimiento'
+    : '3. Plan de acción de mejoramiento del desempeño';
 
   document.getElementById('plan-nombre').textContent = ev.nombre_empleado||'';
   document.getElementById('plan-cargo').textContent   = ev.cargos?.nombre||'—';
@@ -1492,6 +1904,7 @@ async function generarPlanMejoramiento(evalId, empleadoNombre, esSobresaliente){
   califEl.textContent = p.toFixed(1)+'/10';
   califEl.style.color = n.color;
   document.getElementById('plan-subtitulo').textContent = ev.nombre_empleado + ' · ' + (ev.cargos?.nombre||'');
+  await cargarResponsablesPlan(ev);
 
   // Intentar cargar plan existente de la BD
   const {data: planExistente} = await db.from('planes_mejoramiento')
@@ -1533,10 +1946,11 @@ function renderFilasPlan(acciones){
                  font-size:0.86rem;font-family:'DM Sans',sans-serif;background:#fff"/>
       </td>
       <td style="padding:8px 10px">
-        <input type="text" value="${(a.responsable||'').replace(/"/g,'&quot;')}"
+        <select ${(!_planResponsables.length && !a.responsable)?'disabled':''}
           style="width:100%;border:1px solid rgba(0,0,0,0.09);border-radius:8px;padding:7px 10px;
-                 font-size:0.86rem;font-family:'DM Sans',sans-serif;background:#fff"
-          placeholder="Responsable..."/>
+                 font-size:0.86rem;font-family:'DM Sans',sans-serif;background:#fff">
+          ${opcionesResponsablePlan(a.responsable)}
+        </select>
       </td>
       <td style="padding:8px 6px;text-align:center">
         <button onclick="this.closest('tr').remove()"
@@ -1557,7 +1971,8 @@ function agregarFilaPlan(){
 function leerAccionesPlan(){
   return Array.from(document.getElementById('plan-acciones-body').querySelectorAll('tr')).map(tr => {
     const inputs = tr.querySelectorAll('input');
-    return { accion: inputs[0]?.value||'', fecha: inputs[1]?.value||'', responsable: inputs[2]?.value||'' };
+    const responsable = tr.querySelector('select')?.value || '';
+    return { accion: inputs[0]?.value||'', fecha: inputs[1]?.value||'', responsable };
   });
 }
 
@@ -1569,10 +1984,19 @@ async function guardarPlan(){
 
   const analisis = document.getElementById('plan-analisis').value.trim();
   const acciones = leerAccionesPlan();
+  const faltaResponsable = acciones.some(a => (a.accion.trim() || a.fecha) && !a.responsable);
+  if(faltaResponsable){
+    btn.innerHTML = '💾 Guardar plan';
+    btn.disabled = false;
+    alert('Selecciona el responsable con cargo y nombre para cada acción del plan.');
+    return;
+  }
+  const esAprobado = Number(_planPuntaje) >= 8;
+  _planEsSobresaliente = esAprobado;
 
   const payload = {
     evaluacion_id: _planEvalId,
-    tipo: _planEsSobresaliente ? 'desarrollo' : 'mejora',
+    tipo: esAprobado ? 'desarrollo' : 'mejora',
     analisis,
     acciones,
     updated_at: new Date().toISOString()
@@ -1622,8 +2046,8 @@ async function generarPDFDesdePlan(){
   const doc = new jsPDF({unit:'mm', format:'a4'});
   const W=210, mg=14;
   const hoy = new Date().toLocaleDateString('es-EC',{day:'2-digit',month:'2-digit',year:'numeric'});
-  const p = parseFloat(ev.promedio)||0;
-  const esSobresaliente = _planEsSobresaliente;
+  const p = parseFloat(_planPuntaje || ev.promedio)||0;
+  const esSobresaliente = p >= 8;
   const titulo = esSobresaliente
     ? 'PLAN INDIVIDUAL DE DESARROLLO Y RECONOCIMIENTO'
     : 'PLAN INDIVIDUAL DE MEJORAMIENTO DEL DESEMPEÑO';
@@ -1672,7 +2096,7 @@ async function generarPDFDesdePlan(){
   y += dh + 6;
 
   // Sección 2
-  const sec2Label = esSobresaliente ? '2.    FORTALEZAS Y LOGROS DESTACADOS' : '2.    ANALISIS DE CAUSA DEL MAL DESEMPEÑO';
+  const sec2Label = '2.    CAUSAS O FACTORES DEL BAJO DESEMPEÑO';
   doc.setFillColor(220,218,215); doc.rect(mg, y, W-2*mg, secH, 'F');
   doc.setFont('helvetica','bold'); doc.setFontSize(8); doc.setTextColor(26,31,42);
   doc.text(sec2Label, mg+4, y+5);
