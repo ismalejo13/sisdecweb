@@ -78,12 +78,16 @@ td{padding:12px 11px;border-top:1px solid var(--border);font-size:.86rem;vertica
 .metric{background:#fff;border:1px solid var(--border);border-radius:14px;padding:18px;text-align:center}
 .metric .num{font-size:2rem;font-weight:800;line-height:1;color:var(--dark)}
 .metric .lbl{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-top:6px}
+.share-link-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center}
+.share-actions{display:flex;gap:8px;flex-wrap:wrap}
 .center-screen{min-height:360px;display:flex;align-items:center;justify-content:center;text-align:center;flex-direction:column;padding:30px}
 .spinner{width:24px;height:24px;border:3px solid rgba(0,0,0,.12);border-top-color:var(--dark);border-radius:50%;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (max-width:760px){
   header{align-items:flex-start;flex-direction:column}
   .grid2,.grid3{grid-template-columns:1fr}
+  .share-link-row{grid-template-columns:1fr}
+  .share-actions .btn{width:100%}
   .radio-group{grid-template-columns:1fr}
   .fn-head{grid-template-columns:1fr}
 }
@@ -143,6 +147,11 @@ function rowKey(r){ return `${norm(r.nombre_empleado)}|${r.cargo_id || ''}`; }
 function esAuto(r){ return r.tipo === 'auto' || (r.promedio_auto !== null && r.promedio_auto !== undefined && !r.tipo); }
 function esEvaluacionJefe(r){ return r.tipo === 'jefe' || r.tipo === 'evaluador'; }
 function empBadge(){ return `<div class="emp-badge">${esc(empresa.nombre)}</div>`; }
+function formularioUrl(){
+  const url = new URL('formulario.html', window.location.href);
+  url.searchParams.set('empresa', empresa?.token_acceso || '');
+  return url.href;
+}
 function stepsHTML(cur){
   let h = '<div class="steps">';
   STEP_LABELS.forEach((s,i)=>{
@@ -206,6 +215,7 @@ function render(){
 }
 
 function renderStep0(){
+  const linkFormulario = formularioUrl();
   const cards = autosPendientes.map(a=>`
     <div class="employee-card" onclick="seleccionarAuto('${a.id}')">
       <div class="employee-name">${esc(a.nombre_empleado)}</div>
@@ -220,6 +230,19 @@ function renderStep0(){
     ${stepsHTML(0)}
     ${empBadge()}
     <div class="card">
+      <div class="card-title">Formulario para empleados</div>
+      <p style="font-size:.9rem;color:var(--muted);margin-bottom:14px">
+        Envía este enlace a los empleados para que registren su cargo, funciones y análisis ocupacional.
+      </p>
+      <div class="share-link-row">
+        <input id="formulario-link" type="text" readonly value="${esc(linkFormulario)}" onclick="this.select()">
+        <div class="share-actions">
+          <button class="btn btn-yellow" onclick="copiarFormularioLink()">Copiar link</button>
+          <a class="btn btn-outline" href="${esc(linkFormulario)}" target="_blank" rel="noopener">Abrir formulario</a>
+        </div>
+      </div>
+    </div>
+    <div class="card">
       <div class="card-title">Autoevaluaciones pendientes</div>
       <p style="font-size:.9rem;color:var(--muted);margin-bottom:16px">
         Selecciona al empleado para cargar sus funciones priorizadas y registrar la evaluación del jefe.
@@ -228,6 +251,19 @@ function renderStep0(){
         ? `<div class="employee-grid">${cards}</div>`
         : `<div class="alert alert-warn" style="margin-bottom:0"><span>No hay autoevaluaciones pendientes de evaluación del jefe para esta empresa.</span></div>`}
     </div>`;
+}
+
+async function copiarFormularioLink(){
+  const input = document.getElementById('formulario-link');
+  const link = input?.value || formularioUrl();
+  try{
+    await navigator.clipboard.writeText(link);
+    alert('Link copiado. Ya puedes enviarlo a los empleados.');
+  } catch(e){
+    input?.select();
+    document.execCommand('copy');
+    alert('Link copiado. Ya puedes enviarlo a los empleados.');
+  }
 }
 
 async function seleccionarAuto(id){
