@@ -1,0 +1,15 @@
+export type EmpresaConEstadisticas = {
+  id: string
+  nombre: string
+  ruc: string | null
+  ciudad: string | null
+  sector: string | null
+  responsable: string | null
+  cargo_responsable: string | null
+  token_acceso: string
+  created_at: string
+  totalEmpleadosEvaluados: number
+  promedioEmpresa: number | null
+  aprobados: number
+  reprobados: number
+}
