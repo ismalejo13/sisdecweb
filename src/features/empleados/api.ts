@@ -12,42 +12,48 @@ export type EmpleadoConRanking = EmpleadoRow & {
   promedioConsolidado: number | null
 }
 
+/** Misma consulta que usa el hook de abajo, pero como función suelta —
+ * para poder llamarla imperativamente (ej: el asistente de IA buscando
+ * empleados de una empresa que no es la seleccionada en pantalla) sin
+ * tener que montar un hook nuevo cada vez. */
+export async function obtenerEmpleadosDeEmpresa(empresaId: string): Promise<EmpleadoConRanking[]> {
+  const [{ data: empleados, error: errEmp }, { data: evaluaciones, error: errEv }] =
+    await Promise.all([
+      supabase
+        .from("empleados")
+        .select("*, cargos(nombre)")
+        .eq("empresa_id", empresaId)
+        .order("nombre"),
+      supabase
+        .from("evaluaciones")
+        .select("id, empleado_id, tipo, promedio, promedio_auto, nombre_evaluador")
+        .eq("empresa_id", empresaId),
+    ])
+  if (errEmp) throw errEmp
+  if (errEv) throw errEv
+
+  return (empleados ?? []).map((emp) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const cargoNombre = (emp as any).cargos?.nombre ?? null
+    const evalsDelEmpleado = (evaluaciones ?? []).filter(
+      (e) => e.empleado_id === emp.id
+    )
+    return {
+      ...emp,
+      cargoNombre,
+      evaluaciones: evalsDelEmpleado,
+      promedioConsolidado: calcularPromedioConsolidado(evalsDelEmpleado),
+    }
+  })
+}
+
 /** Empleados de una empresa + sus evaluaciones + promedio consolidado
  * (misma fórmula única de lib/scoring.ts que usa el tab Empresas). */
 export function useEmpleadosDeEmpresa(empresaId: string | null) {
   return useQuery({
     queryKey: ["empleados", "de-empresa", empresaId],
     enabled: !!empresaId,
-    queryFn: async (): Promise<EmpleadoConRanking[]> => {
-      const [{ data: empleados, error: errEmp }, { data: evaluaciones, error: errEv }] =
-        await Promise.all([
-          supabase
-            .from("empleados")
-            .select("*, cargos(nombre)")
-            .eq("empresa_id", empresaId as string)
-            .order("nombre"),
-          supabase
-            .from("evaluaciones")
-            .select("id, empleado_id, tipo, promedio, promedio_auto, nombre_evaluador")
-            .eq("empresa_id", empresaId as string),
-        ])
-      if (errEmp) throw errEmp
-      if (errEv) throw errEv
-
-      return (empleados ?? []).map((emp) => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const cargoNombre = (emp as any).cargos?.nombre ?? null
-        const evalsDelEmpleado = (evaluaciones ?? []).filter(
-          (e) => e.empleado_id === emp.id
-        )
-        return {
-          ...emp,
-          cargoNombre,
-          evaluaciones: evalsDelEmpleado,
-          promedioConsolidado: calcularPromedioConsolidado(evalsDelEmpleado),
-        }
-      })
-    },
+    queryFn: () => obtenerEmpleadosDeEmpresa(empresaId as string),
   })
 }
 

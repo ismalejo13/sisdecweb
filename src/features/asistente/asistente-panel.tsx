@@ -5,16 +5,22 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { useCrearEmpresa, useEditarEmpresa } from "@/features/empresas/api"
-import { useVincularJefe, type EmpleadoConRanking } from "@/features/empleados/api"
+import {
+  useVincularJefe,
+  obtenerEmpleadosDeEmpresa,
+  type EmpleadoConRanking,
+} from "@/features/empleados/api"
 import { EliminarEmpresaDialog } from "@/features/empresas/eliminar-empresa-dialog"
 import type { EmpresaConEstadisticas } from "@/features/empresas/types"
 import { useAsistente } from "./use-asistente"
 import type { ContextoAsistente } from "./types"
 import type {
+  EntradaBuscarEmpleadosEmpresa,
   EntradaCrearEmpresa,
   EntradaEditarEmpresa,
   EntradaEliminarEmpresa,
   EntradaVincularJefe,
+  NombreHerramienta,
 } from "./tools"
 
 /**
@@ -67,8 +73,31 @@ export function AsistentePanel({
     [empresas, empresaSeleccionada]
   )
 
+  // Herramienta de solo lectura: se ejecuta sola (ver HERRAMIENTAS_SOLO_LECTURA
+  // en tools.ts), así que el resultado va directo como texto plano —
+  // nunca ids/uuids, la IA no tiene por qué mostrárselos al admin, son
+  // solo para que ELLA identifique a quién se refiere en la próxima
+  // herramienta si hace falta.
+  async function ejecutarLectura(nombre: NombreHerramienta, input: Record<string, unknown>): Promise<string> {
+    if (nombre === "buscar_empleados_empresa") {
+      const { empresa_id } = input as unknown as EntradaBuscarEmpleadosEmpresa
+      const empresa = empresas.find((e) => e.id === empresa_id)
+      if (!empresa) return "No encontré ninguna empresa con ese id — revisá la lista de empresas del contexto."
+      const empleadosDeEsaEmpresa = await obtenerEmpleadosDeEmpresa(empresa_id)
+      if (!empleadosDeEsaEmpresa.length) return `${empresa.nombre} todavía no tiene empleados registrados.`
+      const lineas = empleadosDeEsaEmpresa.map(
+        (e) =>
+          `- ${e.nombre} · ${e.cargoNombre ?? "sin cargo"} · promedio ${
+            e.promedioConsolidado !== null ? e.promedioConsolidado.toFixed(1) : "sin evaluar"
+          }`
+      )
+      return `Empleados de ${empresa.nombre}:\n${lineas.join("\n")}`
+    }
+    return "Herramienta de lectura no reconocida."
+  }
+
   const { mensajes, cargando, error, pendiente, enviarMensaje, responderHerramienta, cancelar, textoDeMensaje } =
-    useAsistente(contexto)
+    useAsistente(contexto, { ejecutarLectura })
 
   const crearEmpresa = useCrearEmpresa()
   const editarEmpresa = useEditarEmpresa()

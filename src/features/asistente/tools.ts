@@ -21,6 +21,21 @@ export const HERRAMIENTAS = [
   {
     type: "function",
     function: {
+      name: "buscar_empleados_empresa",
+      description:
+        "Devuelve la lista de empleados de UNA empresa cualquiera de las registradas, no solo la que está seleccionada ahora en pantalla. Úsala siempre que te pregunten por empleados, ranking o promedios de una empresa que NO aparece en la sección \"Empleados de la empresa seleccionada\" de tu contexto — no asumas que no tienes acceso, primero buscá con esta herramienta. Es de solo lectura: no cambia nada, se ejecuta sola y la conversación sigue sin pedirle confirmación al admin.",
+      parameters: {
+        type: "object",
+        properties: {
+          empresa_id: { type: "string", description: "Id de la empresa (de la lista de empresas del contexto)." },
+        },
+        required: ["empresa_id"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "crear_empresa",
       description:
         "Crea una empresa cliente nueva en SISDEC. Se le genera automáticamente un link único de acceso al proceso (token_acceso) — no hay que pedirlo ni inventarlo.",
@@ -98,6 +113,16 @@ export const HERRAMIENTAS = [
 ] as const
 
 export type NombreHerramienta = (typeof HERRAMIENTAS)[number]["function"]["name"]
+
+/** Herramientas que se ejecutan solas apenas la IA las pide, sin
+ * mostrarle al admin la tarjeta de "Confirmar / Cancelar" — son de
+ * solo lectura, no cambian nada, así que frenarlo a confirmar una
+ * simple consulta sería solo fricción de más. Todo lo que no está acá
+ * (crear/editar/eliminar empresa, vincular jefe) sigue pidiendo
+ * confirmación siempre. */
+export const HERRAMIENTAS_SOLO_LECTURA = new Set<NombreHerramienta>(["buscar_empleados_empresa"])
+
+export type EntradaBuscarEmpleadosEmpresa = { empresa_id: string }
 
 export type EntradaCrearEmpresa = {
   nombre: string

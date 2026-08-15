@@ -102,9 +102,8 @@ export function EditarEmpresaDialog({
         <DialogHeader>
           <DialogTitle>Editar empresa</DialogTitle>
           <DialogDescription>
-            El link de acceso ({" "}
-            <span className="font-mono text-xs">{empresa.token_acceso.slice(0, 10)}…</span>
-            {" "}) no cambia — ya está compartido con empleados y evaluadores.
+            El link de acceso no cambia — ya está compartido con empleados y
+            evaluadores.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
