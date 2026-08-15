@@ -29,7 +29,10 @@ export function PageShell({
         <header className="mb-5 flex items-center gap-4 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
           <Logo />
           <div className="min-w-0 flex-1">
-            <h1 className="truncate font-heading text-xl leading-tight text-foreground sm:text-2xl">
+            {/* clamp() en vez de un salto seco text-xl -> sm:text-2xl: el
+                título escala con el ancho real de la ventana en vez de
+                pegar un salto en el breakpoint de 640px. */}
+            <h1 className="truncate font-heading text-[clamp(1.25rem,1.1rem+1vw,1.5rem)] leading-tight text-foreground">
               {title}
             </h1>
             {subtitle && (

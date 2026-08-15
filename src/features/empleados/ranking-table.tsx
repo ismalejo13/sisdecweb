@@ -73,32 +73,167 @@ export function RankingTable({
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-10 text-center">#</TableHead>
-              <TableHead>Empleado</TableHead>
-              <TableHead>Cargo</TableHead>
-              <TableHead>Evaluaciones</TableHead>
-              <TableHead className="text-center">Promedio</TableHead>
-              <TableHead className="text-center">Nivel</TableHead>
-              <TableHead className="w-10" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {ordenados.map((emp, i) => (
-              <FilaEmpleado
-                key={emp.id}
-                empleado={emp}
-                posicion={i + 1}
-                empresaToken={empresaToken}
-                onVerJerarquia={onVerJerarquia}
-              />
-            ))}
-          </TableBody>
-        </Table>
+      {/* @container: la tabla completa (7 columnas) necesita espacio real
+          para no verse apretada — con solo overflow-x-auto, en celular
+          quedaba como una tabla horizontal-scrolleable, funcional pero
+          incómoda de leer. Por debajo de cierto ancho del CONTENEDOR
+          (no de la pantalla — reacciona igual si este componente se usa
+          alguna vez dentro de un panel más angosto) se muestra una
+          tarjeta por empleado, igual que la tabla de comparación del
+          informe. */}
+      <div className="@container/ranking overflow-hidden rounded-2xl border border-border bg-card">
+        <div className="divide-y divide-border @2xl/ranking:hidden">
+          {ordenados.map((emp, i) => (
+            <TarjetaEmpleado
+              key={emp.id}
+              empleado={emp}
+              posicion={i + 1}
+              empresaToken={empresaToken}
+              onVerJerarquia={onVerJerarquia}
+            />
+          ))}
+        </div>
+        <div className="hidden overflow-x-auto @2xl/ranking:block">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-10 text-center">#</TableHead>
+                <TableHead>Empleado</TableHead>
+                <TableHead>Cargo</TableHead>
+                <TableHead>Evaluaciones</TableHead>
+                <TableHead className="text-center">Promedio</TableHead>
+                <TableHead className="text-center">Nivel</TableHead>
+                <TableHead className="w-10" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {ordenados.map((emp, i) => (
+                <FilaEmpleado
+                  key={emp.id}
+                  empleado={emp}
+                  posicion={i + 1}
+                  empresaToken={empresaToken}
+                  onVerJerarquia={onVerJerarquia}
+                />
+              ))}
+            </TableBody>
+          </Table>
+        </div>
       </div>
+    </div>
+  )
+}
+
+/** Versión en tarjeta de una fila de `FilaEmpleado`, para cuando el
+ * contenedor de la tabla no tiene ancho suficiente (ver @container
+ * arriba). Mismos datos y mismas acciones, solo cambia el layout. */
+function TarjetaEmpleado({
+  empleado: emp,
+  posicion,
+  empresaToken,
+  onVerJerarquia,
+}: {
+  empleado: EmpleadoConRanking
+  posicion: number
+  empresaToken: string
+  onVerJerarquia?: (empleadoId: string) => void
+}) {
+  const [planAbierto, setPlanAbierto] = useState(false)
+  const nivel =
+    emp.promedioConsolidado !== null ? nivelDesempeno(emp.promedioConsolidado) : null
+
+  const evalRepresentativa =
+    emp.evaluaciones.find((e) => e.tipo === "jefe") ||
+    emp.evaluaciones.find((e) => e.tipo !== "auto") ||
+    emp.evaluaciones[0]
+
+  const informeHref = `/informe?empresa=${encodeURIComponent(empresaToken)}&empleado=${emp.id}`
+
+  return (
+    <div className="flex items-start gap-3 p-3.5">
+      <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">
+        {posicion}
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="font-medium text-foreground">{emp.nombre}</span>
+          {!emp.jefe_vinculado && emp.jefe_inmediato_texto && (
+            <Badge
+              variant="outline"
+              className="border-warning-border bg-warning-soft text-[0.65rem] text-warning"
+            >
+              jefe sin vincular
+            </Badge>
+          )}
+        </div>
+        <p className="text-sm text-muted-foreground">{emp.cargoNombre || "—"}</p>
+        {emp.evaluaciones.length > 0 && (
+          <p className="mt-1 text-xs text-muted-foreground">
+            {emp.evaluaciones.map((e) => etiquetaTipoEvaluacion(e.tipo)).join(" · ")}
+          </p>
+        )}
+        <div className="mt-2 flex items-center gap-2">
+          {emp.promedioConsolidado !== null ? (
+            <span className="font-semibold text-foreground">
+              {emp.promedioConsolidado.toFixed(1)}
+            </span>
+          ) : (
+            <span className="text-xs text-muted-foreground">Sin promedio</span>
+          )}
+          {nivel && (
+            <Badge
+              className={
+                nivel.letra === "A"
+                  ? "bg-success/15 text-success"
+                  : "bg-destructive/10 text-destructive"
+              }
+            >
+              {nivel.letra} · {nivel.label}
+            </Badge>
+          )}
+        </div>
+      </div>
+
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button variant="ghost" size="icon-xs" className="max-sm:size-10" title="Acciones">
+              <MoreVertical className="size-4" />
+            </Button>
+          }
+        />
+        <DropdownMenuContent align="end" className="w-52">
+          <DropdownMenuLinkItem href={informeHref} target="_blank">
+            <BarChart3 className="size-3.5" /> Ver informe
+          </DropdownMenuLinkItem>
+          <DropdownMenuItem onClick={() => onVerJerarquia?.(emp.id)}>
+            <Network className="size-3.5" /> Ver en organigrama
+          </DropdownMenuItem>
+          {nivel && evalRepresentativa && (
+            <DropdownMenuItem onClick={() => setPlanAbierto(true)}>
+              {nivel.letra === "A" ? (
+                <>
+                  <Star className="size-3.5" /> Plan de desarrollo
+                </>
+              ) : (
+                <>
+                  <ClipboardList className="size-3.5" /> Plan de mejora
+                </>
+              )}
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      {evalRepresentativa && (
+        <PlanMejoraDialog
+          open={planAbierto}
+          onOpenChange={setPlanAbierto}
+          evaluacionId={evalRepresentativa.id}
+          empleadoNombre={emp.nombre}
+          esDesarrollo={nivel?.letra === "A"}
+        />
+      )}
     </div>
   )
 }
