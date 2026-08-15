@@ -21,6 +21,7 @@ export function useEmpresasConEstadisticas() {
           supabase
             .from("empresas")
             .select("*")
+            .is("eliminada_en", null)
             .order("created_at", { ascending: false }),
           supabase
             .from("evaluaciones")
@@ -135,15 +136,24 @@ export function useEditarEmpresa() {
   })
 }
 
-/** Borra una empresa y, en cascada (`on delete cascade` en el schema),
- * todos sus empleados, evaluaciones, análisis ocupacionales, etc. —
- * irreversible, por eso el diálogo que la llama pide confirmación
- * escribiendo el nombre de la empresa. */
+/** "Elimina" una empresa — en realidad un borrado SUAVE (marca
+ * `eliminada_en`, no hace un DELETE real). Desaparece del panel y sus
+ * links públicos dejan de funcionar (RLS de la migración 06 lo exige),
+ * pero los datos (empleados, evaluaciones, informes) se quedan en la
+ * base por si hace falta recuperarlos — no hay botón de "restaurar" en
+ * el panel todavía, pero queda a un UPDATE de distancia en el SQL
+ * Editor: `update empresas set eliminada_en = null where id = '...'`.
+ * Por eso el diálogo que la llama igual pide confirmación escribiendo
+ * el nombre — sigue siendo una acción seria, solo que ya no es
+ * irreversible sin ayuda técnica. */
 export function useEliminarEmpresa() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("empresas").delete().eq("id", id)
+      const { error } = await supabase
+        .from("empresas")
+        .update({ eliminada_en: new Date().toISOString() })
+        .eq("id", id)
       if (error) throw error
     },
     onSuccess: () => {

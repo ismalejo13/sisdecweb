@@ -81,7 +81,7 @@ export const HERRAMIENTAS = [
     function: {
       name: "eliminar_empresa",
       description:
-        "Prepara la eliminación de una empresa. Borra en cascada TODO lo de esa empresa (empleados, evaluaciones, informes) y no se puede deshacer — por eso esta herramienta no borra directo, abre el diálogo real de confirmación donde el humano tiene que escribir el nombre de la empresa a mano.",
+        "Prepara la eliminación de una empresa. Es un borrado suave: la empresa desaparece del panel y sus links dejan de funcionar, pero sus datos (empleados, evaluaciones, informes) se conservan en la base. Igual es una acción seria — esta herramienta no la ejecuta directo, abre el diálogo real de confirmación donde el humano tiene que escribir el nombre de la empresa a mano.",
       parameters: {
         type: "object",
         properties: {

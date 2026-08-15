@@ -51,6 +51,11 @@ export interface Database {
           email_contacto: string | null
           token_acceso: string
           created_at: string
+          /** Borrado suave: no-null = "eliminada" desde el panel. La fila
+           * y todo lo asociado se quedan en la base (por si hace falta
+           * recuperarlas) pero desaparecen del dashboard y de los links
+           * públicos — ver supabase-migracion-06. */
+          eliminada_en: string | null
         }
         Insert: Partial<Database["public"]["Tables"]["empresas"]["Row"]> & {
           nombre: string

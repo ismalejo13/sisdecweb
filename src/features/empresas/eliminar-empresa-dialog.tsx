@@ -51,9 +51,11 @@ export function EliminarEmpresaDialog({
             <TriangleAlert className="size-5" /> Eliminar empresa
           </DialogTitle>
           <DialogDescription>
-            Esto borra <strong>{empresa.nombre}</strong> y todo lo asociado —
-            empleados, análisis ocupacionales, evaluaciones e informes. No se
-            puede deshacer.
+            <strong>{empresa.nombre}</strong> desaparece de este panel y sus
+            links dejan de funcionar para empleados y evaluadores. Sus datos
+            (empleados, evaluaciones, informes) se conservan en la base por
+            si hace falta recuperarlos más adelante — no se borran de
+            verdad.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-2">
@@ -77,7 +79,7 @@ export function EliminarEmpresaDialog({
             disabled={!coincide || eliminar.isPending}
             onClick={confirmar}
           >
-            {eliminar.isPending ? "Eliminando…" : "Eliminar definitivamente"}
+            {eliminar.isPending ? "Eliminando…" : "Eliminar empresa"}
           </Button>
         </DialogFooter>
       </DialogContent>

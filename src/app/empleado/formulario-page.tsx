@@ -38,8 +38,15 @@ const NIVELES_EDUCACION = [
   "Postgrado",
 ]
 
+// Sentinel para "cargo nuevo" en el Select — tiene que ser distinto de
+// "" (que es el estado real de "todavía no elegiste nada" mientras el
+// Select muestra el placeholder). Antes los dos usaban "", así que el
+// bloque de "cargo nuevo" aparecía apenas se cargaba el formulario, sin
+// que la persona hubiera elegido nada todavía.
+const CARGO_NUEVO = "__cargo_nuevo__"
+
 const schema = z.object({
-  cargoId: z.string(), // "" == cargo nuevo
+  cargoId: z.string().min(1, "Selecciona tu cargo."),
   cargoNombreNuevo: z.string().optional(),
   funcionesNuevas: z
     .array(z.object({ valor: z.string() }))
@@ -146,7 +153,7 @@ function FormularioContenido({
   })
 
   const cargoIdSeleccionado = form.watch("cargoId")
-  const esCargoNuevo = cargoIdSeleccionado === ""
+  const esCargoNuevo = cargoIdSeleccionado === CARGO_NUEVO
   const cargoSeleccionado = useMemo(
     () => cargosQuery.data?.find((c) => c.id === cargoIdSeleccionado),
     [cargosQuery.data, cargoIdSeleccionado]
@@ -276,7 +283,7 @@ function FormularioContenido({
                           ...Object.fromEntries(
                             (cargosQuery.data ?? []).map((c) => [c.id, c.nombre])
                           ),
-                          "": "+ Mi cargo no está en la lista",
+                          [CARGO_NUEVO]: "+ Mi cargo no está en la lista",
                         }}
                       >
                         <FormControl>
@@ -290,7 +297,7 @@ function FormularioContenido({
                               {c.nombre}
                             </SelectItem>
                           ))}
-                          <SelectItem value="">+ Mi cargo no está en la lista</SelectItem>
+                          <SelectItem value={CARGO_NUEVO}>+ Mi cargo no está en la lista</SelectItem>
                         </SelectContent>
                       </Select>
                       <FormMessage />

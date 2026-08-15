@@ -158,7 +158,7 @@ export function AsistentePanel({
         }
         setEmpresaAEliminar(objetivo)
         await responderHerramienta(
-          `Abrí el diálogo real de confirmación para eliminar "${objetivo.nombre}". Como es una acción irreversible, el admin tiene que escribir el nombre exacto de la empresa ahí para que se borre — todavía no se borró nada.`
+          `Abrí el diálogo real de confirmación para eliminar "${objetivo.nombre}". Es una acción seria (desaparece del panel y sus links dejan de funcionar), así que el admin tiene que escribir el nombre exacto de la empresa ahí para confirmarla — todavía no se hizo nada.`
         )
         return
       }
