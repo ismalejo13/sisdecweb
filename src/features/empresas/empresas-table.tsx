@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { Link } from "react-router-dom"
 import { toast } from "sonner"
-import { Check, Copy, Link2, MoreVertical, Pencil, Trash2 } from "lucide-react"
+import { Check, Copy, Link2, MoreVertical, Pencil, Trash2, Trophy, TriangleAlert } from "lucide-react"
 import {
   Table,
   TableBody,
@@ -50,7 +50,7 @@ export function EmpresasTable({
               <TableHead>Responsable</TableHead>
               <TableHead className="text-center">Evaluados</TableHead>
               <TableHead className="text-center">Promedio</TableHead>
-              <TableHead className="text-center">Ranking</TableHead>
+              <TableHead className="text-center">Resultados</TableHead>
               <TableHead className="text-center">Accesos</TableHead>
               <TableHead className="w-10" />
             </TableRow>
@@ -128,10 +128,14 @@ function TarjetaEmpresa({ empresa }: { empresa: EmpresaConEstadisticas }) {
           </Badge>
         )}
         {empresa.aprobados > 0 && (
-          <Badge className="bg-success/15 text-success">A·{empresa.aprobados}</Badge>
+          <Badge className="gap-1 bg-success/15 text-success">
+            <Trophy className="size-3" /> {empresa.aprobados} aprobado{empresa.aprobados === 1 ? "" : "s"}
+          </Badge>
         )}
         {empresa.reprobados > 0 && (
-          <Badge className="bg-destructive/10 text-destructive">F·{empresa.reprobados}</Badge>
+          <Badge className="gap-1 bg-destructive/10 text-destructive">
+            <TriangleAlert className="size-3" /> {empresa.reprobados} reprobado{empresa.reprobados === 1 ? "" : "s"}
+          </Badge>
         )}
       </div>
 
@@ -237,13 +241,19 @@ function EmpresaRow({ empresa }: { empresa: EmpresaConEstadisticas }) {
         ) : (
           <div className="flex justify-center gap-1">
             {empresa.aprobados > 0 && (
-              <Badge className="bg-success/15 text-success">
-                A·{empresa.aprobados}
+              <Badge
+                className="gap-1 bg-success/15 text-success"
+                title={`${empresa.aprobados} empleado(s) con desempeño aprobado`}
+              >
+                <Trophy className="size-3" /> {empresa.aprobados}
               </Badge>
             )}
             {empresa.reprobados > 0 && (
-              <Badge className="bg-destructive/10 text-destructive">
-                F·{empresa.reprobados}
+              <Badge
+                className="gap-1 bg-destructive/10 text-destructive"
+                title={`${empresa.reprobados} empleado(s) con desempeño reprobado`}
+              >
+                <TriangleAlert className="size-3" /> {empresa.reprobados}
               </Badge>
             )}
           </div>
