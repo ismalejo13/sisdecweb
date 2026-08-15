@@ -194,13 +194,21 @@ export function AsistentePanel({
         />
       )}
 
-      <Button
-        className="fixed right-5 bottom-5 z-50 size-12 rounded-full p-0 shadow-lg"
-        onClick={() => setAbierto((v) => !v)}
-        title="Asistente SISDEC"
-      >
-        {abierto ? <X className="size-5" /> : <Bot className="size-5" />}
-      </Button>
+      {/* Solo visible cuando el panel está cerrado. Abierto, quedaba fijo
+          (z-50, arriba del panel) justo en la esquina donde el
+          formulario tiene su propio botón de enviar — tapándolo con un
+          ícono de X que parecía un segundo "cerrar" al lado del que ya
+          tiene el header del panel. El panel ya tiene su propio botón
+          de cerrar; este de acá solo hace falta para abrirlo. */}
+      {!abierto && (
+        <Button
+          className="fixed right-5 bottom-5 z-50 size-12 rounded-full p-0 shadow-lg"
+          onClick={() => setAbierto(true)}
+          title="Asistente SISDEC"
+        >
+          <Bot className="size-5" />
+        </Button>
+      )}
 
       {abierto && (
         // Mobile: hoja casi de pantalla completa (deja ver el header de

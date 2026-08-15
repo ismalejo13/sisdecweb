@@ -325,11 +325,16 @@ function Kpi({
       <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-brand-border bg-brand-soft">
         <Icon className="size-5 text-brand-foreground" strokeWidth={1.75} />
       </div>
-      <div>
+      {/* min-w-0: sin esto, "COMPORTAMIENTOS" (una sola palabra larga,
+          sin espacio donde cortar) fuerza el ancho de todo el flex item
+          en vez de achicarse — empuja la tarjeta entera y desborda.
+          break-words como red de contención si aun achicándose no
+          entra: que pase a una segunda línea en vez de salirse. */}
+      <div className="min-w-0">
         <div className="text-xl font-semibold text-foreground">
           {value ?? "—"}
         </div>
-        <div className="text-[0.68rem] font-medium uppercase tracking-wide text-muted-foreground">
+        <div className="hyphens-auto break-words text-[0.68rem] font-medium uppercase tracking-wide text-muted-foreground">
           {label}
         </div>
       </div>
