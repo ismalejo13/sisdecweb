@@ -473,6 +473,7 @@ function ComparacionFunciones({ evaluaciones }: { evaluaciones: any[] }) {
       califsPresentes.length > 1 && Math.max(...califsPresentes) - Math.min(...califsPresentes) >= 4
     return { desc, puntajes, divergen }
   })
+  const hayDivergencia = filas.some((f) => f.divergen)
 
   return (
     <div className="rounded-xl border border-border">
@@ -492,7 +493,9 @@ function ComparacionFunciones({ evaluaciones }: { evaluaciones: any[] }) {
                   key={j}
                   className="flex min-w-[92px] flex-1 items-center justify-between rounded-lg bg-muted/40 px-2.5 py-1.5"
                 >
-                  <span className="text-xs text-muted-foreground">{etiquetaTipoEvaluacion(columnas[j].tipo)}</span>
+                  <span className="whitespace-nowrap text-xs text-muted-foreground">
+                    {etiquetaTipoEvaluacion(columnas[j].tipo)}
+                  </span>
                   {p.calificacion !== null ? (
                     <span className={`text-sm font-semibold ${divergen ? "text-warning" : "text-foreground"}`}>
                       {p.calificacion}
@@ -550,10 +553,12 @@ function ComparacionFunciones({ evaluaciones }: { evaluaciones: any[] }) {
         </table>
       </div>
 
-      <p className="border-t border-border bg-muted/20 p-2.5 text-xs text-muted-foreground">
-        En <span className="font-semibold text-warning">amarillo</span>: funciones donde la
-        calificación difiere en 4 puntos o más entre quienes la evaluaron.
-      </p>
+      {hayDivergencia && (
+        <p className="border-t border-border bg-muted/20 p-2.5 text-xs text-muted-foreground">
+          En <span className="font-semibold text-warning">amarillo</span>: funciones donde la
+          calificación difiere en 4 puntos o más entre quienes la evaluaron.
+        </p>
+      )}
     </div>
   )
 }

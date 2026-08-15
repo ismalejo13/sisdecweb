@@ -53,10 +53,21 @@ export function Organigrama({
   return (
     <div className="space-y-8">
       {raices.length > 0 && (
-        <div className="flex flex-wrap justify-center gap-8 overflow-x-auto py-4">
-          {raices.map((n) => (
-            <Rama key={n.id} nodo={n} depth={0} resaltadoId={resaltadoId} />
-          ))}
+        // overflow-x-auto + justify-center en el MISMO div rompe el
+        // scroll: con un solo árbol más ancho que la pantalla, el
+        // navegador centra ese único hijo y el scroll arranca (scrollLeft
+        // 0) mostrando el MEDIO del árbol, no el borde — se ve "cortado
+        // por los dos lados" y desalineado (justo lo reportado). El
+        // truco de mx-auto en un wrapper w-fit centra igual cuando SÍ
+        // entra en pantalla, pero cuando no entra los márgenes se
+        // resuelven a 0 y el contenido arranca alineado a la izquierda,
+        // con scroll normal y predecible desde el borde real.
+        <div className="overflow-x-auto py-4">
+          <div className="mx-auto flex w-fit flex-wrap justify-center gap-8">
+            {raices.map((n) => (
+              <Rama key={n.id} nodo={n} depth={0} resaltadoId={resaltadoId} />
+            ))}
+          </div>
         </div>
       )}
       {sinJerarquia.length > 0 && (

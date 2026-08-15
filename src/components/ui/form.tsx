@@ -105,23 +105,31 @@ function FormLabel({
   )
 }
 
-function FormControl({ ...props }: React.ComponentProps<"div">) {
+function FormControl({
+  children,
+}: {
+  children: React.ReactElement<Record<string, unknown>>
+}) {
   const { error, formItemId, formDescriptionId, formMessageId } =
     useFormField()
 
-  return (
-    <div
-      data-slot="form-control"
-      id={formItemId}
-      aria-describedby={
-        !error
-          ? `${formDescriptionId}`
-          : `${formDescriptionId} ${formMessageId}`
-      }
-      aria-invalid={!!error}
-      {...props}
-    />
-  )
+  // Antes esto envolvía al campo real en un <div id={formItemId}>. El id
+  // quedaba en el div, no en el <input>/<textarea> de adentro — y
+  // FormLabel apunta su htmlFor a ese mismo formItemId, así que el label
+  // terminaba asociado a un div, no a un campo real (exactamente lo que
+  // devtools marca como "Incorrect use of <label for=FORM_ELEMENT>", uno
+  // por cada FormField del formulario). Clonar el hijo e inyectarle el
+  // id/aria-* directamente es lo que hacía Slot de Radix en la versión
+  // original de shadcn; acá se reimplementa a mano porque este archivo
+  // no depende de Radix.
+  return React.cloneElement(children, {
+    ...(children.props as Record<string, unknown>),
+    id: formItemId,
+    "aria-describedby": !error
+      ? formDescriptionId
+      : `${formDescriptionId} ${formMessageId}`,
+    "aria-invalid": !!error,
+  })
 }
 
 function FormDescription({ className, ...props }: React.ComponentProps<"p">) {

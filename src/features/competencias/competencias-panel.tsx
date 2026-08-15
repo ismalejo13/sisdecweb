@@ -78,11 +78,17 @@ export function CompetenciasPanel({ empresaId }: { empresaId: string }) {
         )}
         <div className="space-y-2 rounded-lg border border-dashed border-border p-3">
           <Input
+            id="nueva-competencia-nombre"
+            name="nombre"
+            aria-label="Nombre de la competencia"
             placeholder="Nombre de la competencia (ej: Trabajo en equipo)"
             value={nombre}
             onChange={(e) => setNombre(e.target.value)}
           />
           <Textarea
+            id="nueva-competencia-descripcion"
+            name="descripcion"
+            aria-label="Descripción para quien evalúa"
             placeholder="Descripción para quien evalúa (opcional)"
             rows={2}
             value={descripcion}

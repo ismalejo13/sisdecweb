@@ -57,10 +57,12 @@ export function EliminarEmpresaDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-2">
-          <label className="text-sm font-medium text-foreground">
+          <label htmlFor="confirmacion-eliminar" className="text-sm font-medium text-foreground">
             Escribe el nombre de la empresa para confirmar
           </label>
           <Input
+            id="confirmacion-eliminar"
+            name="confirmacion"
             value={confirmacion}
             onChange={(e) => setConfirmacion(e.target.value)}
             placeholder={empresa.nombre}

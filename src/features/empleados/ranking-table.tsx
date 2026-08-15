@@ -18,7 +18,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { etiquetaTipoEvaluacion, nivelDesempeno } from "@/lib/scoring"
-import { PlanMejoraDialog } from "@/features/planes-mejora/plan-mejora-dialog"
+import { PlanMejoraDialog, type PersonaResponsable } from "@/features/planes-mejora/plan-mejora-dialog"
 import type { EmpleadoConRanking } from "./api"
 
 export function RankingTable({
@@ -90,6 +90,7 @@ export function RankingTable({
               posicion={i + 1}
               empresaToken={empresaToken}
               onVerJerarquia={onVerJerarquia}
+              todosEmpleados={empleados}
             />
           ))}
         </div>
@@ -114,6 +115,7 @@ export function RankingTable({
                   posicion={i + 1}
                   empresaToken={empresaToken}
                   onVerJerarquia={onVerJerarquia}
+                  todosEmpleados={empleados}
                 />
               ))}
             </TableBody>
@@ -132,11 +134,15 @@ function TarjetaEmpleado({
   posicion,
   empresaToken,
   onVerJerarquia,
+  todosEmpleados,
 }: {
   empleado: EmpleadoConRanking
   posicion: number
   empresaToken: string
   onVerJerarquia?: (empleadoId: string) => void
+  /** Nómina completa de la empresa — de acá sale la lista de posibles
+   * responsables (jefe + compañeros) del plan de mejora/desarrollo. */
+  todosEmpleados: EmpleadoConRanking[]
 }) {
   const [planAbierto, setPlanAbierto] = useState(false)
   const nivel =
@@ -148,6 +154,7 @@ function TarjetaEmpleado({
     emp.evaluaciones[0]
 
   const informeHref = `/informe?empresa=${encodeURIComponent(empresaToken)}&empleado=${emp.id}`
+  const companeros = companerosDe(emp, todosEmpleados)
 
   return (
     <div className="flex items-start gap-3 p-3.5">
@@ -232,6 +239,7 @@ function TarjetaEmpleado({
           evaluacionId={evalRepresentativa.id}
           empleadoNombre={emp.nombre}
           esDesarrollo={nivel?.letra === "A"}
+          companeros={companeros}
         />
       )}
     </div>
@@ -243,11 +251,15 @@ function FilaEmpleado({
   posicion,
   empresaToken,
   onVerJerarquia,
+  todosEmpleados,
 }: {
   empleado: EmpleadoConRanking
   posicion: number
   empresaToken: string
   onVerJerarquia?: (empleadoId: string) => void
+  /** Nómina completa de la empresa — de acá sale la lista de posibles
+   * responsables (jefe + compañeros) del plan de mejora/desarrollo. */
+  todosEmpleados: EmpleadoConRanking[]
 }) {
   const [planAbierto, setPlanAbierto] = useState(false)
   const nivel =
@@ -261,6 +273,7 @@ function FilaEmpleado({
     emp.evaluaciones[0]
 
   const informeHref = `/informe?empresa=${encodeURIComponent(empresaToken)}&empleado=${emp.id}`
+  const companeros = companerosDe(emp, todosEmpleados)
 
   return (
     <TableRow>
@@ -362,8 +375,21 @@ function FilaEmpleado({
           evaluacionId={evalRepresentativa.id}
           empleadoNombre={emp.nombre}
           esDesarrollo={nivel?.letra === "A"}
+          companeros={companeros}
         />
       )}
     </TableRow>
   )
+}
+
+/** Jefe (si está vinculado) + resto de la nómina de la empresa, sin
+ * incluir al propio empleado — el jefe queda primero en la lista. */
+function companerosDe(
+  emp: EmpleadoConRanking,
+  todosEmpleados: EmpleadoConRanking[]
+): PersonaResponsable[] {
+  return todosEmpleados
+    .filter((e) => e.id !== emp.id)
+    .map((e) => ({ id: e.id, nombre: e.nombre, esJefe: e.id === emp.reporta_a_empleado_id }))
+    .sort((a, b) => Number(b.esJefe) - Number(a.esJefe))
 }

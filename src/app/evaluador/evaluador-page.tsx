@@ -270,11 +270,21 @@ function EvaluadorWizard({ empresa }: { empresa: { id: string; nombre: string } 
         <Card>
           <CardContent className="space-y-4 pt-6">
             <div>
-              <label className="mb-1.5 block text-sm font-medium">Tu nombre completo *</label>
-              <Input value={evaluadorNombre} onChange={(e) => setEvaluadorNombre(e.target.value)} placeholder="Ej: Carlos Pérez" />
+              <label htmlFor="evaluador-nombre" className="mb-1.5 block text-sm font-medium">
+                Tu nombre completo *
+              </label>
+              <Input
+                id="evaluador-nombre"
+                name="evaluadorNombre"
+                value={evaluadorNombre}
+                onChange={(e) => setEvaluadorNombre(e.target.value)}
+                placeholder="Ej: Carlos Pérez"
+              />
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-medium">Empleado a evaluar *</label>
+              <label htmlFor="evaluador-empleado" className="mb-1.5 block text-sm font-medium">
+                Empleado a evaluar *
+              </label>
               <Select
                 value={empleadoId}
                 onValueChange={(v) => setEmpleadoId(v ?? "")}
@@ -285,7 +295,7 @@ function EvaluadorWizard({ empresa }: { empresa: { id: string; nombre: string } 
                   ])
                 )}
               >
-                <SelectTrigger className="w-full">
+                <SelectTrigger id="evaluador-empleado" className="w-full">
                   <SelectValue placeholder="Selecciona un empleado" />
                 </SelectTrigger>
                 <SelectContent>
@@ -298,8 +308,18 @@ function EvaluadorWizard({ empresa }: { empresa: { id: string; nombre: string } 
               </Select>
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-medium">Tu rol *</label>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+              {/* No es <label>: "Tu rol" encabeza un grupo de botones, no
+                  un solo campo — un label sin for ni anidar dispara "No
+                  label associated with a form field". Un div con id +
+                  role="group"/aria-labelledby es lo correcto acá. */}
+              <div id="evaluador-rol-label" className="mb-1.5 block text-sm font-medium">
+                Tu rol *
+              </div>
+              <div
+                role="group"
+                aria-labelledby="evaluador-rol-label"
+                className="grid grid-cols-2 gap-2 sm:grid-cols-5"
+              >
                 {ROLES.map((r) => (
                   <button
                     key={r.v}
