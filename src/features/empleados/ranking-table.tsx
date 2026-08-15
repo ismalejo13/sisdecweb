@@ -1,0 +1,234 @@
+import { useMemo, useState } from "react"
+import { BarChart3, Star, ClipboardList, MoreVertical, Network, Trophy, TriangleAlert } from "lucide-react"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLinkItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { etiquetaTipoEvaluacion, nivelDesempeno } from "@/lib/scoring"
+import { PlanMejoraDialog } from "@/features/planes-mejora/plan-mejora-dialog"
+import type { EmpleadoConRanking } from "./api"
+
+export function RankingTable({
+  empleados,
+  empresaToken,
+  onVerJerarquia,
+}: {
+  empleados: EmpleadoConRanking[]
+  /** Token de acceso de la empresa — va en el link "Informe" para que
+   * también funcione sin sesión de admin (RLS de `anon` exige el token,
+   * ver supabase/migraciones/supabase-migracion-04-cerrar-rls-anon.sql). */
+  empresaToken: string
+  /** Lleva al empleado hasta el Organigrama (más abajo en la misma
+   * pantalla) y lo resalta ahí — ver dashboard-page.tsx. */
+  onVerJerarquia?: (empleadoId: string) => void
+}) {
+  const ordenados = [...empleados].sort(
+    (a, b) => (b.promedioConsolidado ?? -1) - (a.promedioConsolidado ?? -1)
+  )
+
+  const { aprobados, reprobados } = useMemo(() => {
+    let aprobados = 0
+    let reprobados = 0
+    for (const e of empleados) {
+      if (e.promedioConsolidado === null) continue
+      if (nivelDesempeno(e.promedioConsolidado).letra === "A") aprobados++
+      else reprobados++
+    }
+    return { aprobados, reprobados }
+  }, [empleados])
+
+  return (
+    <div>
+      <div className="mb-3 grid grid-cols-2 gap-3 sm:max-w-xs">
+        <div className="flex items-center gap-2.5 rounded-xl border border-success/20 bg-success/10 px-3.5 py-2.5">
+          <Trophy className="size-4 shrink-0 text-success" />
+          <div>
+            <div className="text-lg font-bold leading-none text-success">{aprobados}</div>
+            <div className="text-[0.65rem] font-semibold uppercase tracking-wide text-success/80">
+              Aprobado (A)
+            </div>
+          </div>
+        </div>
+        <div className="flex items-center gap-2.5 rounded-xl border border-destructive/20 bg-destructive/10 px-3.5 py-2.5">
+          <TriangleAlert className="size-4 shrink-0 text-destructive" />
+          <div>
+            <div className="text-lg font-bold leading-none text-destructive">{reprobados}</div>
+            <div className="text-[0.65rem] font-semibold uppercase tracking-wide text-destructive/80">
+              Reprobado (F)
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-10 text-center">#</TableHead>
+              <TableHead>Empleado</TableHead>
+              <TableHead>Cargo</TableHead>
+              <TableHead>Evaluaciones</TableHead>
+              <TableHead className="text-center">Promedio</TableHead>
+              <TableHead className="text-center">Nivel</TableHead>
+              <TableHead className="w-10" />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {ordenados.map((emp, i) => (
+              <FilaEmpleado
+                key={emp.id}
+                empleado={emp}
+                posicion={i + 1}
+                empresaToken={empresaToken}
+                onVerJerarquia={onVerJerarquia}
+              />
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  )
+}
+
+function FilaEmpleado({
+  empleado: emp,
+  posicion,
+  empresaToken,
+  onVerJerarquia,
+}: {
+  empleado: EmpleadoConRanking
+  posicion: number
+  empresaToken: string
+  onVerJerarquia?: (empleadoId: string) => void
+}) {
+  const [planAbierto, setPlanAbierto] = useState(false)
+  const nivel =
+    emp.promedioConsolidado !== null ? nivelDesempeno(emp.promedioConsolidado) : null
+
+  // "Evaluación representativa" para el plan: la del jefe si existe,
+  // si no, la primera disponible que no sea autoevaluación.
+  const evalRepresentativa =
+    emp.evaluaciones.find((e) => e.tipo === "jefe") ||
+    emp.evaluaciones.find((e) => e.tipo !== "auto") ||
+    emp.evaluaciones[0]
+
+  const informeHref = `/informe?empresa=${encodeURIComponent(empresaToken)}&empleado=${emp.id}`
+
+  return (
+    <TableRow>
+      <TableCell className="text-center text-xs font-semibold text-muted-foreground">
+        {posicion}
+      </TableCell>
+      <TableCell className="font-medium text-foreground">
+        {emp.nombre}
+        {!emp.jefe_vinculado && emp.jefe_inmediato_texto && (
+          <Badge
+            variant="outline"
+            className="ml-2 border-warning-border bg-warning-soft text-[0.65rem] text-warning"
+          >
+            jefe sin vincular
+          </Badge>
+        )}
+      </TableCell>
+      <TableCell className="text-sm text-muted-foreground">
+        {emp.cargoNombre || "—"}
+      </TableCell>
+      <TableCell className="text-xs text-muted-foreground">
+        {emp.evaluaciones.length ? (
+          <div className="space-y-0.5">
+            {emp.evaluaciones.map((e, i) => (
+              <div key={e.id ?? i}>
+                <span className="font-medium text-foreground">
+                  {etiquetaTipoEvaluacion(e.tipo)}
+                </span>
+                {e.tipo !== "auto" && e.nombre_evaluador && (
+                  <span>: {e.nombre_evaluador}</span>
+                )}
+              </div>
+            ))}
+          </div>
+        ) : (
+          "Sin evaluaciones"
+        )}
+      </TableCell>
+      <TableCell className="text-center">
+        {emp.promedioConsolidado !== null ? (
+          <span className="font-semibold text-foreground">
+            {emp.promedioConsolidado.toFixed(1)}
+          </span>
+        ) : (
+          <span className="text-xs text-muted-foreground">—</span>
+        )}
+      </TableCell>
+      <TableCell className="text-center">
+        {nivel ? (
+          <Badge
+            className={
+              nivel.letra === "A"
+                ? "bg-success/15 text-success"
+                : "bg-destructive/10 text-destructive"
+            }
+          >
+            {nivel.letra} · {nivel.label}
+          </Badge>
+        ) : (
+          <span className="text-xs text-muted-foreground">—</span>
+        )}
+      </TableCell>
+      <TableCell>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button variant="ghost" size="icon-xs" title="Acciones">
+                <MoreVertical className="size-4" />
+              </Button>
+            }
+          />
+          <DropdownMenuContent align="end" className="w-52">
+            <DropdownMenuLinkItem href={informeHref} target="_blank">
+              <BarChart3 className="size-3.5" /> Ver informe
+            </DropdownMenuLinkItem>
+            <DropdownMenuItem onClick={() => onVerJerarquia?.(emp.id)}>
+              <Network className="size-3.5" /> Ver en organigrama
+            </DropdownMenuItem>
+            {nivel && evalRepresentativa && (
+              <DropdownMenuItem onClick={() => setPlanAbierto(true)}>
+                {nivel.letra === "A" ? (
+                  <>
+                    <Star className="size-3.5" /> Plan de desarrollo
+                  </>
+                ) : (
+                  <>
+                    <ClipboardList className="size-3.5" /> Plan de mejora
+                  </>
+                )}
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </TableCell>
+      {evalRepresentativa && (
+        <PlanMejoraDialog
+          open={planAbierto}
+          onOpenChange={setPlanAbierto}
+          evaluacionId={evalRepresentativa.id}
+          empleadoNombre={emp.nombre}
+          esDesarrollo={nivel?.letra === "A"}
+        />
+      )}
+    </TableRow>
+  )
+}

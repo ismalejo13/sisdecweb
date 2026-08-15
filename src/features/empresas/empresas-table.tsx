@@ -1,0 +1,191 @@
+import { useState } from "react"
+import { Link } from "react-router-dom"
+import { toast } from "sonner"
+import { Check, Copy, Link2, MoreVertical, Pencil, Trash2 } from "lucide-react"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { MODULOS_PROCESO, moduleUrl } from "./module-links"
+import { EditarEmpresaDialog } from "./editar-empresa-dialog"
+import { EliminarEmpresaDialog } from "./eliminar-empresa-dialog"
+import type { EmpresaConEstadisticas } from "./types"
+
+export function EmpresasTable({
+  empresas,
+}: {
+  empresas: EmpresaConEstadisticas[]
+}) {
+  return (
+    <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Empresa</TableHead>
+            <TableHead>Ciudad</TableHead>
+            <TableHead>Responsable</TableHead>
+            <TableHead className="text-center">Evaluados</TableHead>
+            <TableHead className="text-center">Promedio</TableHead>
+            <TableHead className="text-center">Ranking</TableHead>
+            <TableHead className="text-center">Accesos</TableHead>
+            <TableHead className="w-10" />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {empresas.map((emp) => (
+            <EmpresaRow key={emp.id} empresa={emp} />
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  )
+}
+
+function EmpresaRow({ empresa }: { empresa: EmpresaConEstadisticas }) {
+  const [editando, setEditando] = useState(false)
+  const [eliminando, setEliminando] = useState(false)
+  const [copiado, setCopiado] = useState<string | null>(null)
+
+  async function copiar(link: string) {
+    await navigator.clipboard.writeText(window.location.origin + link)
+    setCopiado(link)
+    toast.success("Link copiado")
+    setTimeout(() => setCopiado(null), 2000)
+  }
+
+  return (
+    <TableRow>
+      <TableCell>
+        <div className="font-medium text-foreground">{empresa.nombre}</div>
+        <div className="text-xs text-muted-foreground">
+          {empresa.sector || "—"}
+        </div>
+      </TableCell>
+      <TableCell className="text-muted-foreground">
+        {empresa.ciudad || "—"}
+      </TableCell>
+      <TableCell>
+        <div>{empresa.responsable || "—"}</div>
+        <div className="text-xs text-muted-foreground">
+          {empresa.cargo_responsable || ""}
+        </div>
+      </TableCell>
+      <TableCell className="text-center">
+        <Badge variant="secondary">{empresa.totalEmpleadosEvaluados}</Badge>
+      </TableCell>
+      <TableCell className="text-center">
+        {empresa.promedioEmpresa !== null ? (
+          <Badge
+            className={
+              empresa.promedioEmpresa >= 8
+                ? "bg-success/15 text-success"
+                : "bg-destructive/10 text-destructive"
+            }
+          >
+            {empresa.promedioEmpresa.toFixed(1)}
+          </Badge>
+        ) : (
+          <span className="text-xs text-muted-foreground">—</span>
+        )}
+      </TableCell>
+      <TableCell className="text-center">
+        {empresa.aprobados === 0 && empresa.reprobados === 0 ? (
+          <span className="text-xs text-muted-foreground">—</span>
+        ) : (
+          <div className="flex justify-center gap-1">
+            {empresa.aprobados > 0 && (
+              <Badge className="bg-success/15 text-success">
+                A·{empresa.aprobados}
+              </Badge>
+            )}
+            {empresa.reprobados > 0 && (
+              <Badge className="bg-destructive/10 text-destructive">
+                F·{empresa.reprobados}
+              </Badge>
+            )}
+          </div>
+        )}
+      </TableCell>
+      <TableCell className="text-center">
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button variant="outline" size="sm">
+                <Link2 className="size-3.5" /> Links
+              </Button>
+            }
+          />
+          <DropdownMenuContent align="end" className="w-64 p-2">
+            <div className="flex flex-col gap-1">
+              {MODULOS_PROCESO.map((mod) => {
+                const link = moduleUrl(mod.path, empresa.token_acceso)
+                return (
+                  <div key={mod.path} className="flex items-center gap-1">
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      className="flex-1 justify-center text-[0.7rem]"
+                      render={<Link to={link} target="_blank" />}
+                      nativeButton={false}
+                    >
+                      {mod.label}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      title="Copiar link"
+                      onClick={() => copiar(link)}
+                    >
+                      {copiado === link ? (
+                        <Check className="size-3.5" />
+                      ) : (
+                        <Copy className="size-3.5" />
+                      )}
+                    </Button>
+                  </div>
+                )
+              })}
+              <p className="mt-1 text-[0.65rem] leading-snug text-muted-foreground">
+                La autoevaluación no lleva link genérico — cada empleado
+                recibe el suyo al enviar su análisis ocupacional.
+              </p>
+            </div>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </TableCell>
+      <TableCell>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button variant="ghost" size="icon-xs" title="Más acciones">
+                <MoreVertical className="size-4" />
+              </Button>
+            }
+          />
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={() => setEditando(true)}>
+              <Pencil className="size-3.5" /> Editar información
+            </DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onClick={() => setEliminando(true)}>
+              <Trash2 className="size-3.5" /> Eliminar empresa
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <EditarEmpresaDialog empresa={empresa} open={editando} onOpenChange={setEditando} />
+        <EliminarEmpresaDialog empresa={empresa} open={eliminando} onOpenChange={setEliminando} />
+      </TableCell>
+    </TableRow>
+  )
+}

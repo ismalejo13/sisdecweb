@@ -1,0 +1,331 @@
+import { useEffect, useRef, useState } from "react"
+import { Link } from "react-router-dom"
+import type { LucideIcon } from "lucide-react"
+import { Building2, ClipboardList, BarChart3, Puzzle, Download, Plus } from "lucide-react"
+import { PageShell } from "@/components/shared/page-shell"
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
+import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { useAuth } from "@/features/auth/auth-context"
+import { useEmpresasConEstadisticas, useKpis } from "@/features/empresas/api"
+import { EmpresasTable } from "@/features/empresas/empresas-table"
+import {
+  NuevaEmpresaDialog,
+  useNuevaEmpresaDialog,
+} from "@/features/empresas/nueva-empresa-dialog"
+import { ComingSoon } from "@/components/shared/coming-soon"
+import { useEmpleadosDeEmpresa } from "@/features/empleados/api"
+import { RankingTable } from "@/features/empleados/ranking-table"
+import { Organigrama } from "@/features/empleados/organigrama"
+import { VincularJefePanel } from "@/features/empleados/vincular-jefe-panel"
+import { CompetenciasPanel } from "@/features/competencias/competencias-panel"
+import { AsistentePanel } from "@/features/asistente/asistente-panel"
+import { exportarExcel } from "@/lib/export"
+
+export function DashboardPage() {
+  const { signOut } = useAuth()
+  const nuevaEmpresa = useNuevaEmpresaDialog()
+  const kpis = useKpis()
+  const empresas = useEmpresasConEstadisticas()
+  // Se levanta acá (no adentro de EvaluacionesTab) para que el
+  // Asistente tenga el detalle de empleados de la empresa que se está
+  // mirando, sin importar en qué tab esté parado el admin, y para que
+  // la conversación del asistente no se reinicie al cambiar de tab.
+  const [empresaSelId, setEmpresaSelId] = useState<string | null>(null)
+  const empleadosSel = useEmpleadosDeEmpresa(empresaSelId)
+  const empresaSelNombre = empresas.data?.find((e) => e.id === empresaSelId)?.nombre
+
+  return (
+    <PageShell
+      title="SISDEC · Admin"
+      subtitle="Panel de administración"
+      pill="Administrador"
+      actions={
+        <Button variant="outline" size="sm" onClick={() => signOut()}>
+          Salir
+        </Button>
+      }
+    >
+      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Kpi label="Empresas" value={kpis.data?.total_empresas} icon={Building2} />
+        <Kpi
+          label="Evaluaciones"
+          value={kpis.data?.total_evaluaciones}
+          icon={ClipboardList}
+        />
+        <Kpi
+          label="Promedio global"
+          value={
+            kpis.data?.promedio_global != null
+              ? Number(kpis.data.promedio_global).toFixed(1)
+              : undefined
+          }
+          icon={BarChart3}
+        />
+        <Kpi
+          label="Comportamientos"
+          value={kpis.data?.total_evaluaciones_comportamientos}
+          icon={Puzzle}
+        />
+      </div>
+
+      <Tabs defaultValue="empresas" className="mb-4">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <TabsList>
+            <TabsTrigger value="empresas">
+              <Building2 className="size-4" /> Empresas
+            </TabsTrigger>
+            <TabsTrigger value="evaluaciones">
+              <ClipboardList className="size-4" /> Evaluaciones
+            </TabsTrigger>
+          </TabsList>
+          <Button onClick={() => nuevaEmpresa.setOpen(true)}>
+            <Plus className="size-4" /> Nueva empresa
+          </Button>
+        </div>
+
+        <TabsContent value="empresas">
+          {empresas.isLoading && (
+            <div className="space-y-2">
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-12 w-full" />
+            </div>
+          )}
+          {empresas.isError && (
+            <p className="text-sm text-destructive">
+              Error al cargar empresas: {(empresas.error as Error).message}
+            </p>
+          )}
+          {empresas.data && empresas.data.length === 0 && (
+            <ComingSoon
+              icon={Building2}
+              title="Todavía no hay empresas"
+              description="Crea la primera empresa con el botón de arriba."
+              fase="Empieza aquí"
+            />
+          )}
+          {empresas.data && empresas.data.length > 0 && (
+            <>
+              <div className="mb-3 flex justify-end">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    exportarExcel(
+                      "empresas-sisdec.xlsx",
+                      "Empresas",
+                      [
+                        { header: "Empresa", key: "empresa", width: 30 },
+                        { header: "RUC", key: "ruc", width: 16 },
+                        { header: "Ciudad", key: "ciudad", width: 16 },
+                        { header: "Responsable", key: "responsable", width: 24 },
+                        { header: "Evaluados", key: "evaluados", width: 12 },
+                        { header: "Promedio", key: "promedio", width: 12 },
+                        { header: "Aprobados", key: "aprobados", width: 12 },
+                        { header: "Reprobados", key: "reprobados", width: 12 },
+                      ],
+                      empresas.data.map((e) => ({
+                        empresa: e.nombre,
+                        ruc: e.ruc ?? "",
+                        ciudad: e.ciudad ?? "",
+                        responsable: e.responsable ?? "",
+                        evaluados: e.totalEmpleadosEvaluados,
+                        promedio: e.promedioEmpresa?.toFixed(1) ?? "",
+                        aprobados: e.aprobados,
+                        reprobados: e.reprobados,
+                      }))
+                    )
+                  }
+                >
+                  <Download className="size-4" /> Exportar Excel
+                </Button>
+              </div>
+              <EmpresasTable empresas={empresas.data} />
+            </>
+          )}
+        </TabsContent>
+
+        <TabsContent value="evaluaciones">
+          <EvaluacionesTab
+            empresas={(empresas.data ?? []).map((e) => ({
+              id: e.id,
+              nombre: e.nombre,
+              token_acceso: e.token_acceso,
+            }))}
+            empresaId={empresaSelId}
+            onEmpresaIdChange={setEmpresaSelId}
+            empleados={empleadosSel}
+          />
+        </TabsContent>
+      </Tabs>
+
+      <NuevaEmpresaDialog
+        open={nuevaEmpresa.open}
+        onOpenChange={nuevaEmpresa.setOpen}
+      />
+
+      <AsistentePanel
+        empresas={empresas.data ?? []}
+        empresaSeleccionada={
+          empresaSelId && empresaSelNombre && empleadosSel.data
+            ? { id: empresaSelId, nombre: empresaSelNombre, empleados: empleadosSel.data }
+            : null
+        }
+      />
+    </PageShell>
+  )
+}
+
+function EvaluacionesTab({
+  empresas,
+  empresaId,
+  onEmpresaIdChange,
+  empleados,
+}: {
+  empresas: { id: string; nombre: string; token_acceso: string }[]
+  empresaId: string | null
+  onEmpresaIdChange: (id: string) => void
+  empleados: ReturnType<typeof useEmpleadosDeEmpresa>
+}) {
+  // Id del empleado a resaltar en el Organigrama cuando se usa "Ver en
+  // organigrama" desde el ranking (están en secciones separadas de la
+  // misma pantalla). Se limpia con un timeout, no manualmente.
+  const [resaltadoId, setResaltadoId] = useState<string | null>(null)
+  const organigramaRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!empresaId && empresas.length) onEmpresaIdChange(empresas[0].id)
+  }, [empresas, empresaId, onEmpresaIdChange])
+
+  function verEnOrganigrama(empleadoId: string) {
+    setResaltadoId(empleadoId)
+    organigramaRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })
+    window.setTimeout(() => setResaltadoId(null), 2500)
+  }
+
+  const empresaActual = empresas.find((e) => e.id === empresaId)
+
+  if (!empresas.length) {
+    return (
+      <ComingSoon
+        icon={ClipboardList}
+        title="Todavía no hay empresas"
+        description="Crea una empresa primero desde el tab Empresas."
+        fase="Empieza aquí"
+      />
+    )
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="max-w-xs">
+        <Select
+          value={empresaId ?? undefined}
+          onValueChange={(v) => v && onEmpresaIdChange(v)}
+          items={Object.fromEntries(empresas.map((e) => [e.id, e.nombre]))}
+        >
+          <SelectTrigger>
+            <SelectValue placeholder="Selecciona una empresa" />
+          </SelectTrigger>
+          <SelectContent>
+            {empresas.map((e) => (
+              <SelectItem key={e.id} value={e.id}>
+                {e.nombre}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {empleados.isLoading && (
+        <div className="space-y-2">
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-full" />
+        </div>
+      )}
+      {empleados.isError && (
+        <p className="text-sm text-destructive">
+          Error al cargar empleados: {(empleados.error as Error).message}
+        </p>
+      )}
+      {empleados.data && (
+        <>
+          <VincularJefePanel empleados={empleados.data} />
+
+          <div>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-heading text-lg text-foreground">
+                Ranking consolidado
+              </h3>
+              {empresaActual && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  render={
+                    <Link
+                      to={`/informe?empresa=${encodeURIComponent(empresaActual.token_acceso)}&general=1`}
+                      target="_blank"
+                    />
+                  }
+                  nativeButton={false}
+                >
+                  <BarChart3 className="size-3.5" /> Informe general
+                </Button>
+              )}
+            </div>
+            <RankingTable
+              empleados={empleados.data}
+              empresaToken={empresaActual?.token_acceso ?? ""}
+              onVerJerarquia={verEnOrganigrama}
+            />
+          </div>
+
+          {empresaId && <CompetenciasPanel empresaId={empresaId} />}
+
+          <div ref={organigramaRef}>
+            <h3 className="mb-2 font-heading text-lg text-foreground">
+              Organigrama
+            </h3>
+            <div className="rounded-2xl border border-border bg-card p-5">
+              <Organigrama empleados={empleados.data} resaltadoId={resaltadoId} />
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+function Kpi({
+  label,
+  value,
+  icon: Icon,
+}: {
+  label: string
+  value: number | string | null | undefined
+  icon: LucideIcon
+}) {
+  return (
+    <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
+      <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-brand-border bg-brand-soft">
+        <Icon className="size-5 text-brand-foreground" strokeWidth={1.75} />
+      </div>
+      <div>
+        <div className="text-xl font-semibold text-foreground">
+          {value ?? "—"}
+        </div>
+        <div className="text-[0.68rem] font-medium uppercase tracking-wide text-muted-foreground">
+          {label}
+        </div>
+      </div>
+    </div>
+  )
+}
