@@ -145,6 +145,7 @@ function EmpresaRow({ empresa }: { empresa: EmpresaConEstadisticas }) {
                     <Button
                       variant="ghost"
                       size="icon-xs"
+                      className="max-sm:size-10"
                       title="Copiar link"
                       onClick={() => copiar(link)}
                     >
@@ -169,7 +170,7 @@ function EmpresaRow({ empresa }: { empresa: EmpresaConEstadisticas }) {
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
-              <Button variant="ghost" size="icon-xs" title="Más acciones">
+              <Button variant="ghost" size="icon-xs" className="max-sm:size-10" title="Más acciones">
                 <MoreVertical className="size-4" />
               </Button>
             }

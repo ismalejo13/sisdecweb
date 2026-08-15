@@ -241,8 +241,18 @@
     break-inside: avoid;
     page-break-inside: avoid;
   }
+  /* El fondo cálido de la app no lo pinta <body> — lo pinta el div
+     envolvente de PageShell (`bg-background`, min-h-svh, es el primer
+     hijo de <body> y cubre toda la pantalla). Sobreescribir solo
+     `body { background: #fff }` no lo tocaba para nada: ese div seguía
+     pintando --background encima. Redefiniendo la variable acá se
+     arregla en cualquier lugar que use --background, no solo en body. */
+  :root {
+    --background: #ffffff;
+  }
   body {
     background: #ffffff !important;
+    background-image: none !important;
   }
   /* Los navegadores quitan fondos/colores al imprimir salvo que se
      pida explícitamente — sin esto, los badges de nivel (Aprobado/

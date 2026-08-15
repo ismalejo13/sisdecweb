@@ -192,7 +192,7 @@ function FilaEmpleado({
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
-              <Button variant="ghost" size="icon-xs" title="Acciones">
+              <Button variant="ghost" size="icon-xs" className="max-sm:size-10" title="Acciones">
                 <MoreVertical className="size-4" />
               </Button>
             }

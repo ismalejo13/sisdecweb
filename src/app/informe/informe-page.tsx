@@ -460,32 +460,72 @@ function ComparacionFunciones({ evaluaciones }: { evaluaciones: any[] }) {
     return lista.some((f) => f.descripcion_funcion === descripcion && f.incluida)
   }
 
+  const filas = funciones.map((desc) => {
+    const puntajes = columnas.map((ev) => {
+      const d = (ev.evaluacion_detalle ?? []).find(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (x: any) => x.descripcion_funcion === desc
+      )
+      return { calificacion: d?.calificacion ?? null, prioritaria: incluidaPor(ev, desc) }
+    })
+    const califsPresentes = puntajes.map((p) => p.calificacion).filter((v): v is number => v !== null)
+    const divergen =
+      califsPresentes.length > 1 && Math.max(...califsPresentes) - Math.min(...califsPresentes) >= 4
+    return { desc, puntajes, divergen }
+  })
+
   return (
-    <div className="overflow-x-auto rounded-xl border border-border">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b border-border bg-muted/40">
-            <th className="p-2.5 text-left font-medium text-muted-foreground">Función</th>
-            {columnas.map((ev) => (
-              <th key={ev.id} className="min-w-[110px] p-2.5 text-center font-medium text-muted-foreground">
-                {etiquetaTipoEvaluacion(ev.tipo)}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {funciones.map((desc, i) => {
-            const puntajes = columnas.map((ev) => {
-              const d = (ev.evaluacion_detalle ?? []).find(
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                (x: any) => x.descripcion_funcion === desc
-              )
-              return { calificacion: d?.calificacion ?? null, prioritaria: incluidaPor(ev, desc) }
-            })
-            const califsPresentes = puntajes.map((p) => p.calificacion).filter((v): v is number => v !== null)
-            const divergen =
-              califsPresentes.length > 1 && Math.max(...califsPresentes) - Math.min(...califsPresentes) >= 4
-            return (
+    <div className="rounded-xl border border-border">
+      {/* Mobile: tarjeta por función, un renglón por evaluador — una
+          tabla angosta acá quedaba con "Colaborador 1" cortado a "C" y
+          los números apretados. Esta vista es la que en la práctica ve
+          un empleado desde su celular, así que vale la pena el layout
+          aparte en vez de solo confiar en el scroll horizontal (que sí
+          funciona, pero se lee peor). Desktop conserva la tabla. */}
+      <div className="divide-y divide-border sm:hidden print:hidden">
+        {filas.map(({ desc, puntajes, divergen }) => (
+          <div key={desc} className="avoid-break p-3">
+            <div className="mb-2 text-sm text-foreground">{desc}</div>
+            <div className="flex flex-wrap gap-2">
+              {puntajes.map((p, j) => (
+                <div
+                  key={j}
+                  className="flex min-w-[92px] flex-1 items-center justify-between rounded-lg bg-muted/40 px-2.5 py-1.5"
+                >
+                  <span className="text-xs text-muted-foreground">{etiquetaTipoEvaluacion(columnas[j].tipo)}</span>
+                  {p.calificacion !== null ? (
+                    <span className={`text-sm font-semibold ${divergen ? "text-warning" : "text-foreground"}`}>
+                      {p.calificacion}
+                    </span>
+                  ) : (
+                    <span
+                      className="text-xs text-muted-foreground"
+                      title={p.prioritaria ? "La marcó como prioritaria pero no llegó a calificarla" : "No la consideró prioritaria"}
+                    >
+                      {p.prioritaria ? "sin calif." : "—"}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="hidden overflow-x-auto sm:block print:block">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-border bg-muted/40">
+              <th className="p-2.5 text-left font-medium text-muted-foreground">Función</th>
+              {columnas.map((ev) => (
+                <th key={ev.id} className="min-w-[110px] p-2.5 text-center font-medium text-muted-foreground">
+                  {etiquetaTipoEvaluacion(ev.tipo)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {filas.map(({ desc, puntajes, divergen }, i) => (
               <tr key={desc} className={i > 0 ? "border-t border-border" : undefined}>
                 <td className="p-2.5 text-foreground">{desc}</td>
                 {puntajes.map((p, j) => (
@@ -505,10 +545,11 @@ function ComparacionFunciones({ evaluaciones }: { evaluaciones: any[] }) {
                   </td>
                 ))}
               </tr>
-            )
-          })}
-        </tbody>
-      </table>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
       <p className="border-t border-border bg-muted/20 p-2.5 text-xs text-muted-foreground">
         En <span className="font-semibold text-warning">amarillo</span>: funciones donde la
         calificación difiere en 4 puntos o más entre quienes la evaluaron.

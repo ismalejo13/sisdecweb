@@ -77,7 +77,14 @@ export function DashboardPage() {
       </div>
 
       <Tabs defaultValue="empresas" className="mb-4">
-        <div className="mb-4 flex items-center justify-between gap-3">
+        {/* flex-wrap: en mobile, TabsList (227px) + botón (148px, no
+            encoge — todos los <Button> traen shrink-0) no entran en una
+            sola fila de ~358px de ancho útil. Sin wrap, la fila entera
+            se salía del contenedor y arrastraba scroll horizontal a
+            toda la página (nada en PageShell tenía overflow para
+            contenerlo). Con wrap, el botón simplemente baja a su propia
+            línea en pantallas chicas. */}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <TabsList>
             <TabsTrigger value="empresas">
               <Building2 className="size-4" /> Empresas

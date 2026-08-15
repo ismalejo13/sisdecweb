@@ -152,8 +152,21 @@ export function AsistentePanel({
 
   return (
     <>
+      {/* Backdrop solo en mobile: sin esto, el panel (que en pantallas
+          chicas ocupa casi toda la altura) dejaba una franja del
+          contenido de atrás asomando en los bordes, confuso y todavía
+          "clicable" debajo de un panel que se supone tiene el foco. En
+          sm+ el panel es una tarjeta chica flotante, no hace falta. */}
+      {abierto && (
+        <div
+          className="fixed inset-0 z-30 bg-foreground/20 sm:hidden"
+          onClick={() => setAbierto(false)}
+          aria-hidden="true"
+        />
+      )}
+
       <Button
-        className="fixed right-5 bottom-5 z-40 size-12 rounded-full p-0 shadow-lg"
+        className="fixed right-5 bottom-5 z-50 size-12 rounded-full p-0 shadow-lg"
         onClick={() => setAbierto((v) => !v)}
         title="Asistente SISDEC"
       >
@@ -161,10 +174,21 @@ export function AsistentePanel({
       </Button>
 
       {abierto && (
-        <Card className="fixed right-5 bottom-20 z-40 flex h-[min(560px,70vh)] w-[min(380px,calc(100vw-2.5rem))] flex-col overflow-hidden p-0 shadow-xl">
+        // Mobile: hoja casi de pantalla completa (deja ver el header de
+        // arriba). Desktop (sm+): la tarjeta chica flotante de antes.
+        <Card className="fixed inset-x-4 top-20 bottom-4 z-40 flex flex-col overflow-hidden p-0 shadow-xl sm:inset-x-auto sm:top-auto sm:right-5 sm:bottom-20 sm:h-[min(560px,70vh)] sm:w-[380px]">
           <div className="flex items-center gap-2 border-b border-border bg-muted/40 px-4 py-3">
             <Sparkles className="size-4 text-brand-foreground" />
             <div className="font-heading text-sm text-foreground">Asistente SISDEC</div>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              className="ml-auto max-sm:size-10"
+              title="Cerrar"
+              onClick={() => setAbierto(false)}
+            >
+              <X className="size-4" />
+            </Button>
           </div>
 
           <CardContent className="flex-1 space-y-3 overflow-y-auto p-4">
