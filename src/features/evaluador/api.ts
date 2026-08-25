@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { supabase } from "@/lib/supabase"
 import type { RolCalificacion, TipoEvaluacion } from "@/types/database"
-import { calcularPrioridad, type FuncionCalificada } from "@/features/autoevaluacion/api"
+import { calcularPrioridad, CORTE_PRIORIDAD, type FuncionCalificada } from "@/features/autoevaluacion/api"
 
 /**
  * Prioridad "oficial" de las funciones para la evaluación de desempeño:
@@ -11,6 +11,11 @@ import { calcularPrioridad, type FuncionCalificada } from "@/features/autoevalua
  * descripción con match difuso; acá el índice siempre corresponde a la
  * misma lista de funciones (viene del mismo cargo_id), así que el
  * emparejamiento es exacto, no heurístico.
+ *
+ * "incluida" usa el mismo corte fijo (CORTE_PRIORIDAD) que la
+ * autoevaluación solo — antes era un promedio relativo del propio
+ * grupo de funciones, que cambiaba según cuántas funciones tenía cada
+ * cargo en vez de ser un criterio consistente.
  */
 export function calcularPrioridadCombinada(
   funciones: string[],
@@ -20,23 +25,59 @@ export function calcularPrioridadCombinada(
   const propia = calcularPrioridad(funciones, califsEvaluador)
   const autoPorIdx = new Map(prioridadAuto.map((f) => [f.idx, f.puntaje_prioridad]))
 
-  const combinada = propia.map((f) => {
+  return propia.map((f) => {
     const puntajeAuto = autoPorIdx.get(f.idx)
     const valores = [f.puntaje_prioridad, puntajeAuto].filter(
       (v): v is number => typeof v === "number" && v > 0
     )
     const promedio = valores.length ? valores.reduce((a, b) => a + b, 0) / valores.length : 0
-    return { ...f, puntaje_prioridad: promedio }
+    return { ...f, puntaje_prioridad: promedio, incluida: promedio >= CORTE_PRIORIDAD }
   })
+}
 
-  const conPuntaje = combinada.filter((f) => f.puntaje_prioridad > 0)
-  const corte = conPuntaje.length
-    ? conPuntaje.reduce((a, b) => a + b.puntaje_prioridad, 0) / conPuntaje.length
-    : 0
-  return combinada.map((f) => ({
-    ...f,
-    incluida: corte > 0 ? f.puntaje_prioridad >= corte : true,
-  }))
+/** ¿Este evaluador (jefe/colaboradorN) ya calificó las funciones
+ * (frecuencia/consecuencia/complejidad) de este empleado alguna vez? Se
+ * usa para que, si vuelve más tarde a terminar la evaluación de
+ * desempeño, no tenga que recalificar las funciones de nuevo — retoma
+ * directo en la revisión de funciones claves (ya actualizada con lo
+ * que el empleado haya calificado mientras tanto). Función suelta, no
+ * hook: se llama de forma imperativa desde confirmarIdentidad(), igual
+ * que yaExisteEvaluacion/yaExisteComportamiento. */
+export async function yaExisteCalificacionFunciones(empleadoId: string, rol: RolCalificacion) {
+  const { data, error } = await supabase
+    .from("calificacion_funciones")
+    .select("id")
+    .eq("empleado_id", empleadoId)
+    .eq("rol", rol)
+    .maybeSingle()
+  if (error) throw error
+  return !!data
+}
+
+/** Trae la última calificación de funciones que este evaluador ya
+ * había hecho, para reconstruir el estado del wizard si vuelve a
+ * terminar la evaluación de desempeño en otra visita. */
+export async function obtenerCalificacionFuncionesGuardada(
+  empleadoId: string,
+  rol: RolCalificacion
+): Promise<Record<number, { frecuencia: number; consecuencia: number; complejidad: number }>> {
+  const { data, error } = await supabase
+    .from("calificacion_funciones")
+    .select("calificaciones")
+    .eq("empleado_id", empleadoId)
+    .eq("rol", rol)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  if (error) throw error
+  const raw = data?.calificaciones
+  if (!Array.isArray(raw)) return {}
+  const out: Record<number, { frecuencia: number; consecuencia: number; complejidad: number }> = {}
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  for (const c of raw as any[]) {
+    out[c.idx] = { frecuencia: c.frecuencia, consecuencia: c.consecuencia, complejidad: c.complejidad }
+  }
+  return out
 }
 
 export function useEmpleadosParaEvaluar(empresaId: string | null) {
@@ -46,7 +87,7 @@ export function useEmpleadosParaEvaluar(empresaId: string | null) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("empleados")
-        .select("id, nombre, cargo_id, cargos(id, nombre, cargo_key)")
+        .select("id, nombre, cargo_id, cargos(id, nombre, cargo_key, departamento)")
         .eq("empresa_id", empresaId as string)
         .order("nombre")
       if (error) throw error

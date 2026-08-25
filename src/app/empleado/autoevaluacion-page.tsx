@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react"
 import { useSearchParams } from "react-router-dom"
-import { CircleCheck, TriangleAlert } from "lucide-react"
+import { CircleCheck, TriangleAlert, Clock } from "lucide-react"
 import { setEmpresaToken } from "@/lib/supabase"
 import { PageShell } from "@/components/shared/page-shell"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { ScalePicker } from "@/components/shared/scale-picker"
+import { Campo } from "@/components/shared/campo"
 import {
   OPCIONES_FRECUENCIA,
   OPCIONES_CONSECUENCIA,
@@ -17,10 +18,13 @@ import { useFuncionesDeCargo } from "@/features/cargos/api"
 import {
   useEmpleado,
   useAutoevaluacionExistente,
+  useJefeYaCalificoFunciones,
+  useCalificacionJefe,
   calcularPrioridad,
   guardarAutoevaluacion,
   type FuncionCalificada,
 } from "@/features/autoevaluacion/api"
+import { calcularPrioridadCombinada } from "@/features/evaluador/api"
 
 export function AutoevaluacionPage() {
   const [params] = useSearchParams()
@@ -33,6 +37,7 @@ export function AutoevaluacionPage() {
   // (antes había un `return` temprano ANTES de estos hooks).
   const empleadoQuery = useEmpleado(empleadoId)
   const existenteQuery = useAutoevaluacionExistente(empleadoId)
+  const jefeCalificoQuery = useJefeYaCalificoFunciones(empleadoId)
 
   if (!empresaToken || !empleadoId) {
     return (
@@ -43,7 +48,9 @@ export function AutoevaluacionPage() {
     )
   }
 
-  if (empleadoQuery.isLoading || existenteQuery.isLoading) return <LoadingScreen />
+  if (empleadoQuery.isLoading || existenteQuery.isLoading || jefeCalificoQuery.isLoading) {
+    return <LoadingScreen />
+  }
   if (empleadoQuery.isError || !empleadoQuery.data) {
     return (
       <ErrorScreen
@@ -68,6 +75,25 @@ export function AutoevaluacionPage() {
       </PageShell>
     )
   }
+  // Sin esto, el empleado se autoevalúa contra una prioridad que solo
+  // refleja su propia mirada — el criterio real es el promedio con lo
+  // que calificó su jefe, y sin eso todavía no hay con qué promediar.
+  if (!jefeCalificoQuery.data) {
+    return (
+      <PageShell title="SISDEC" subtitle="Autoevaluación" pill="Empleado">
+        <Card>
+          <CardContent className="flex flex-col items-center gap-2 py-14 text-center">
+            <Clock className="size-9 text-warning" strokeWidth={1.5} />
+            <h2 className="font-heading text-xl">Todavía no podés autoevaluarte</h2>
+            <p className="max-w-sm text-sm text-muted-foreground">
+              Tu jefe directo tiene que calificar tus funciones primero. En
+              cuanto lo haga, volvé a este mismo link para continuar.
+            </p>
+          </CardContent>
+        </Card>
+      </PageShell>
+    )
+  }
 
   return <Wizard empleado={empleadoQuery.data} />
 }
@@ -76,12 +102,14 @@ export function AutoevaluacionPage() {
 function Wizard({ empleado }: { empleado: any }) {
   const cargo = empleado.cargos
   const funcionesQuery = useFuncionesDeCargo(cargo?.id ?? null, cargo?.cargo_key ?? null)
+  const calificacionJefeQuery = useCalificacionJefe(empleado.id)
 
   const [step, setStep] = useState(0)
   const [califs, setCalifs] = useState<
     Record<number, { frecuencia: number; consecuencia: number; complejidad: number }>
   >({})
   const [notas, setNotas] = useState<Record<number, number>>({})
+  const [overridesIncluida, setOverridesIncluida] = useState<Record<number, boolean>>({})
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [resultado, setResultado] = useState<{ promedio: number; nivel: string } | null>(
@@ -89,13 +117,40 @@ function Wizard({ empleado }: { empleado: any }) {
   )
 
   const funciones = useMemo(() => funcionesQuery.data ?? [], [funcionesQuery.data])
-  const prioridad: FuncionCalificada[] = useMemo(
+  const calificacionJefe = useMemo(() => calificacionJefeQuery.data ?? [], [calificacionJefeQuery.data])
+  // La propia mirada del empleado (frecuencia/consecuencia/complejidad
+  // que él mismo respondió) — esto, sin combinar con nada, es lo que
+  // se guarda como su autoevaluación. Si acá se guardara ya el
+  // promedio con el jefe, el día que el jefe vuelva a promediar de
+  // nuevo (con lo que ya está promediado) el número se infla en cada
+  // vuelta — tiene que quedar siempre el dato crudo de cada quien.
+  const prioridadPropia: FuncionCalificada[] = useMemo(
     () => calcularPrioridad(funciones, califs),
     [funciones, califs]
   )
-  const incluidas = prioridad.filter((f) => f.incluida)
+  // Promedio con lo que ya calificó el jefe (no solo la propia mirada
+  // del empleado) — el mismo criterio, con el mismo corte fijo, que
+  // usa el evaluador 360 del lado del jefe. Se usa solo para decidir
+  // qué funciones son claves y mostrarlas en pantalla — no para lo que
+  // se guarda de la propia autoevaluación (ver prioridadPropia).
+  const prioridadCombinada: FuncionCalificada[] = useMemo(
+    () => calcularPrioridadCombinada(funciones, califs, calificacionJefe),
+    [funciones, califs, calificacionJefe]
+  )
+  const prioridad = useMemo(
+    () => prioridadCombinada.map((f) => ({ ...f, incluida: overridesIncluida[f.idx] ?? f.incluida })),
+    [prioridadCombinada, overridesIncluida]
+  )
+  // Mismo orden (mayor prioridad primero) que se usa para decidir y
+  // mostrar cuáles son las funciones claves un paso antes — así el
+  // orden de esta lista es "el que salió de la autoevaluación", que es
+  // justo lo que después reutiliza el evaluador 360 para mostrar las
+  // mismas funciones en el mismo orden.
+  const incluidas = prioridad
+    .filter((f) => f.incluida)
+    .sort((a, b) => b.puntaje_prioridad - a.puntaje_prioridad)
 
-  if (funcionesQuery.isLoading) return <LoadingScreen />
+  if (funcionesQuery.isLoading || calificacionJefeQuery.isLoading) return <LoadingScreen />
   if (!funciones.length) {
     return (
       <ErrorScreen
@@ -112,12 +167,24 @@ function Wizard({ empleado }: { empleado: any }) {
     })
   }
 
-  const stepLabels = ["Calificar funciones", "Prioridades", "Autoevaluación", "Resultado"]
+  const stepLabels = ["Autocalificación de funciones", "Funciones claves", "Autoevaluación", "Resultado"]
 
   async function enviar() {
     setEnviando(true)
     setError(null)
     try {
+      // Se guarda el puntaje PROPIO del empleado (crudo, sin combinar
+      // con el jefe), pero con la decisión de "incluida" ya combinada
+      // (más los ajustes manuales del paso anterior). Si acá se
+      // guardara el puntaje ya combinado, la próxima vez que alguien
+      // promedie con este valor (por ejemplo el jefe, al volver a
+      // terminar su evaluación) estaría promediando un promedio —el
+      // número se va inflando en cada vuelta en vez de mantenerse
+      // fiel a lo que cada quien calificó de verdad.
+      const funcionesParaGuardar = prioridadPropia.map((f) => {
+        const combinado = prioridad.find((p) => p.idx === f.idx)
+        return { ...f, incluida: combinado?.incluida ?? f.incluida }
+      })
       const r = await guardarAutoevaluacion({
         empresaId: empleado.empresa_id,
         empleadoId: empleado.id,
@@ -132,7 +199,7 @@ function Wizard({ empleado }: { empleado: any }) {
         // autoevaluación de Diego — con la persona equivocada. En una
         // autoevaluación el "evaluador" es el propio empleado.
         nombreEvaluador: "Autoevaluación",
-        funciones: prioridad,
+        funciones: funcionesParaGuardar,
         calificaciones: notas,
       })
       setResultado({ promedio: r.promedio, nivel: r.nivel })
@@ -168,7 +235,7 @@ function Wizard({ empleado }: { empleado: any }) {
             <p className="text-sm text-muted-foreground">
               Para cada función, califica frecuencia, consecuencia de errores
               y complejidad. Con esto el sistema calcula cuáles son tus
-              funciones más prioritarias.
+              funciones claves.
             </p>
             {funciones.map((f, idx) => (
               <div key={idx} className="space-y-3 rounded-xl border border-border p-4">
@@ -210,23 +277,37 @@ function Wizard({ empleado }: { empleado: any }) {
         <Card>
           <CardContent className="space-y-4 pt-6">
             <p className="text-sm text-muted-foreground">
-              Estas son tus funciones más prioritarias según tus respuestas.
-              Solo estas se autoevalúan en el siguiente paso.
+              Estas son tus funciones claves, combinando tu respuesta con lo
+              que ya calificó tu jefe directo. Solo estas se autoevalúan en
+              el siguiente paso. Si alguna se descartó y creés que debería
+              seguir, o al revés, podés cambiarlo acá antes de continuar.
             </p>
             <div className="space-y-2">
-              {prioridad
+              {[...prioridad]
                 .sort((a, b) => b.puntaje_prioridad - a.puntaje_prioridad)
                 .map((f) => (
                   <div
                     key={f.idx}
-                    className={`flex items-center justify-between rounded-lg border p-3 text-sm ${
-                      f.incluida ? "border-brand-border bg-brand-soft" : "border-border opacity-50"
+                    className={`flex items-center justify-between gap-3 rounded-lg border p-3 text-sm ${
+                      f.incluida ? "border-brand-border bg-brand-soft" : "border-border opacity-60"
                     }`}
                   >
                     <span>{f.descripcion_funcion}</span>
-                    <Badge variant={f.incluida ? "default" : "outline"}>
-                      {f.puntaje_prioridad.toFixed(0)}
-                    </Badge>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Badge variant={f.incluida ? "default" : "outline"}>
+                        {f.puntaje_prioridad.toFixed(0)}
+                      </Badge>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          setOverridesIncluida((prev) => ({ ...prev, [f.idx]: !f.incluida }))
+                        }
+                      >
+                        {f.incluida ? "Quitar de claves" : "Marcar como clave"}
+                      </Button>
+                    </div>
                   </div>
                 ))}
             </div>
@@ -244,13 +325,13 @@ function Wizard({ empleado }: { empleado: any }) {
         <Card>
           <CardContent className="space-y-5 pt-6">
             <p className="text-sm text-muted-foreground">
-              Autoevalúa tu desempeño en cada una de tus funciones
-              prioritarias, del 2 al 10.
+              Autoevalúa tu desempeño en cada una de tus funciones claves,
+              del 2 al 10.
             </p>
-            {incluidas.map((f) => (
+            {incluidas.map((f, i) => (
               <div key={f.idx} className="space-y-3 rounded-xl border border-border p-4">
                 <div className="text-sm font-medium text-foreground">
-                  {f.descripcion_funcion}
+                  {i + 1}. {f.descripcion_funcion}
                 </div>
                 <ScalePicker
                   opciones={ESCALA_DESEMPENO}
@@ -286,9 +367,10 @@ function Wizard({ empleado }: { empleado: any }) {
             <div className="text-3xl font-bold text-foreground">
               {resultado.promedio.toFixed(1)}
             </div>
-            <Badge className={resultado.nivel === "Aprobado" ? "bg-success/15 text-success" : "bg-destructive/10 text-destructive"}>
-              {resultado.nivel}
-            </Badge>
+            {/* Sin badge de Aprobado/Reprobado acá: una autoevaluación es
+                la propia mirada del empleado sobre su desempeño, no un
+                veredicto — ese juicio (aprobado/reprobado) tiene sentido
+                recién con la evaluación del jefe/colaboradores, no antes. */}
             <p className="max-w-sm text-sm text-muted-foreground">
               Gracias por completar tu autoevaluación. Tu jefe directo y tus
               colaboradores recibirán un link para evaluarte también.
@@ -297,17 +379,6 @@ function Wizard({ empleado }: { empleado: any }) {
         </Card>
       )}
     </PageShell>
-  )
-}
-
-function Campo({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        {label}
-      </div>
-      {children}
-    </div>
   )
 }
 

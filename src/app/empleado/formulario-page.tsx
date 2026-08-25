@@ -53,12 +53,13 @@ const schema = z.object({
     .optional(),
   nombreEmpleado: z.string().min(2, "Ingresa tu nombre completo."),
   fechaContrato: z.string().optional(),
-  horario: z.string().optional(),
+  horarioInicio: z.string().optional(),
+  horarioFin: z.string().optional(),
   nivelEducacion: z.string().optional(),
   jefeInmediato: z.string().min(2, "Ingresa el nombre de tu jefe inmediato."),
   cargoJefe: z.string().optional(),
-  personasCargo: z.string().optional(),
-  lugarTrabajo: z.string().min(2, "Este campo es obligatorio."),
+  personasCargo: z.array(z.object({ valor: z.string() })).optional(),
+  lugarTrabajo: z.string().min(1, "Selecciona dónde trabajás."),
   herramientas: z.string().min(2, "Este campo es obligatorio."),
   observaciones: z.string().min(2, "Este campo es obligatorio."),
 })
@@ -136,11 +137,12 @@ function FormularioContenido({
       funcionesNuevas: [{ valor: "" }, { valor: "" }],
       nombreEmpleado: "",
       fechaContrato: "",
-      horario: "",
+      horarioInicio: "",
+      horarioFin: "",
       nivelEducacion: "",
       jefeInmediato: "",
       cargoJefe: "",
-      personasCargo: "",
+      personasCargo: [{ valor: "" }],
       lugarTrabajo: "",
       herramientas: "",
       observaciones: "",
@@ -150,6 +152,10 @@ function FormularioContenido({
   const funcionesArray = useFieldArray({
     control: form.control,
     name: "funcionesNuevas",
+  })
+  const personasCargoArray = useFieldArray({
+    control: form.control,
+    name: "personasCargo",
   })
 
   const cargoIdSeleccionado = form.watch("cargoId")
@@ -177,6 +183,15 @@ function FormularioContenido({
         return
       }
 
+      const horario =
+        values.horarioInicio && values.horarioFin
+          ? `${values.horarioInicio} - ${values.horarioFin}`
+          : values.horarioInicio || values.horarioFin || ""
+      const personasCargo = (values.personasCargo || [])
+        .map((p) => p.valor.trim())
+        .filter(Boolean)
+        .join("\n")
+
       const { empleadoId, cargoId } = await registrarAnalisisOcupacional({
         empresaId: empresa.id,
         cargoId: esCargoNuevo ? null : cargoIdSeleccionado,
@@ -184,11 +199,11 @@ function FormularioContenido({
         funcionesNuevas,
         nombreEmpleado: values.nombreEmpleado,
         fechaContrato: values.fechaContrato || "",
-        horario: values.horario || "",
+        horario,
         nivelEducacion: values.nivelEducacion || "",
         jefeInmediato: values.jefeInmediato,
         cargoJefe: values.cargoJefe || "",
-        personasCargo: values.personasCargo || "",
+        personasCargo,
         lugarTrabajo: values.lugarTrabajo,
         herramientas: values.herramientas,
         observaciones: values.observaciones,
@@ -364,25 +379,41 @@ function FormularioContenido({
                   <FormItem>
                     <FormLabel>Fecha de contrato</FormLabel>
                     <FormControl>
-                      <Input placeholder="dd-mm-aaaa" {...field} />
+                      <Input type="date" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
-              <FormField
-                control={form.control}
-                name="horario"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Horario de trabajo</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Ej: 08:00 - 17:00" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <div>
+                <FormLabel>Horario de trabajo</FormLabel>
+                <div className="mt-1.5 grid grid-cols-2 gap-2">
+                  <FormField
+                    control={form.control}
+                    name="horarioInicio"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormControl>
+                          <Input type="time" aria-label="Hora de entrada" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="horarioFin"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormControl>
+                          <Input type="time" aria-label="Hora de salida" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
               <FormField
                 control={form.control}
                 name="nivelEducacion"
@@ -413,9 +444,17 @@ function FormularioContenido({
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Lugar de trabajo *</FormLabel>
-                    <FormControl>
-                      <Input {...field} />
-                    </FormControl>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Selecciona" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="Campo">Campo</SelectItem>
+                        <SelectItem value="Oficina">Oficina</SelectItem>
+                      </SelectContent>
+                    </Select>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -450,23 +489,39 @@ function FormularioContenido({
                   </FormItem>
                 )}
               />
-              <FormField
-                control={form.control}
-                name="personasCargo"
-                render={({ field }) => (
-                  <FormItem className="sm:col-span-2">
-                    <FormLabel>Personas a tu cargo (si aplica)</FormLabel>
-                    <FormControl>
-                      <Textarea
-                        rows={2}
-                        placeholder="Un nombre por línea, ej: Juan Pérez - Cajero"
-                        {...field}
+              <div className="sm:col-span-2">
+                <div className="mb-1.5 flex items-center justify-between">
+                  <FormLabel>Personas a tu cargo (si aplica)</FormLabel>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => personasCargoArray.append({ valor: "" })}
+                  >
+                    <Plus className="size-4" /> Agregar persona
+                  </Button>
+                </div>
+                <div className="space-y-2">
+                  {personasCargoArray.fields.map((p, i) => (
+                    <div key={p.id} className="flex gap-2">
+                      <Input
+                        placeholder="Ej: Juan Pérez - Cajero"
+                        {...form.register(`personasCargo.${i}.valor` as const)}
                       />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                      {personasCargoArray.fields.length > 1 && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => personasCargoArray.remove(i)}
+                        >
+                          <X className="size-4" />
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
               <FormField
                 control={form.control}
                 name="herramientas"

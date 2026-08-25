@@ -17,6 +17,61 @@ export function useEmpleado(empleadoId: string | null) {
   })
 }
 
+/** El empleado no puede autoevaluar su desempeño hasta que su jefe
+ * directo haya calificado (priorizado) sus funciones primero — sin
+ * eso no hay con qué promediar ni qué mostrarle como "sus funciones
+ * claves". */
+export function useJefeYaCalificoFunciones(empleadoId: string | null) {
+  return useQuery({
+    queryKey: ["jefe-califico-funciones", empleadoId],
+    enabled: !!empleadoId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("calificacion_funciones")
+        .select("id")
+        .eq("empleado_id", empleadoId as string)
+        .eq("rol", "jefe")
+        .maybeSingle()
+      if (error) throw error
+      return !!data
+    },
+  })
+}
+
+/** Última calificación de funciones que hizo el jefe para este
+ * empleado (frecuencia/consecuencia/complejidad, no el desempeño) —
+ * para promediarla con lo que el empleado califique en su propia
+ * autoevaluación. */
+export function useCalificacionJefe(empleadoId: string | null) {
+  return useQuery({
+    queryKey: ["calificacion-jefe", empleadoId],
+    enabled: !!empleadoId,
+    queryFn: async (): Promise<FuncionCalificada[]> => {
+      const { data, error } = await supabase
+        .from("calificacion_funciones")
+        .select("calificaciones")
+        .eq("empleado_id", empleadoId as string)
+        .eq("rol", "jefe")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      if (error) throw error
+      const raw = data?.calificaciones
+      if (!Array.isArray(raw)) return []
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return (raw as any[]).map((c) => ({
+        idx: c.idx,
+        descripcion_funcion: c.funcion,
+        frecuencia: c.frecuencia,
+        consecuencia: c.consecuencia,
+        complejidad: c.complejidad,
+        puntaje_prioridad: c.total,
+        incluida: c.total >= CORTE_PRIORIDAD,
+      }))
+    },
+  })
+}
+
 export function useAutoevaluacionExistente(empleadoId: string | null) {
   return useQuery({
     queryKey: ["autoevaluacion-existente", empleadoId],
@@ -45,11 +100,19 @@ export type FuncionCalificada = {
   calificacion_auto?: number
 }
 
+// frecuencia (1-5) + consecuencia (1-5) * complejidad (1-5) -> rango
+// real 2 a 30, no 3 a 15 (no es una simple suma). El corte de 15 es
+// justo debajo de la mitad de esa escala real — "clave" es quedar en
+// la mitad de arriba, no ser matemáticamente el promedio del grupo
+// (que es lo que hacía esto antes: un corte relativo que cambiaba según
+// cuántas funciones tenía cada cargo, en vez de un criterio fijo).
+export const CORTE_PRIORIDAD = 15
+
 export function calcularPrioridad(
   funciones: string[],
   califs: Record<number, { frecuencia: number; consecuencia: number; complejidad: number }>
 ): FuncionCalificada[] {
-  const base = funciones.map((descripcion_funcion, idx) => {
+  return funciones.map((descripcion_funcion, idx) => {
     const c = califs[idx] ?? { frecuencia: 0, consecuencia: 0, complejidad: 0 }
     const puntaje_prioridad = c.frecuencia + c.consecuencia * c.complejidad
     return {
@@ -59,17 +122,9 @@ export function calcularPrioridad(
       consecuencia: c.consecuencia,
       complejidad: c.complejidad,
       puntaje_prioridad,
-      incluida: false,
+      incluida: puntaje_prioridad >= CORTE_PRIORIDAD,
     }
   })
-  const conPuntaje = base.filter((f) => f.puntaje_prioridad > 0)
-  const promedio = conPuntaje.length
-    ? conPuntaje.reduce((a, b) => a + b.puntaje_prioridad, 0) / conPuntaje.length
-    : 0
-  return base.map((f) => ({
-    ...f,
-    incluida: promedio > 0 ? f.puntaje_prioridad >= promedio : true,
-  }))
 }
 
 export async function guardarAutoevaluacion(input: {

@@ -255,6 +255,10 @@ export interface Database {
           orden: number
           created_at: string
           updated_at: string
+          /** null = general (todos los cargos). No-null = solo ese cargo. */
+          cargo_id: string | null
+          /** null = no filtra por área. No-null = coincide con cargos.departamento. */
+          area: string | null
         }
         Insert: Partial<
           Database["public"]["Tables"]["competencias"]["Row"]

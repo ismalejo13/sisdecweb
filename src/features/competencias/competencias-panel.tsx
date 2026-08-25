@@ -1,33 +1,85 @@
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { toast } from "sonner"
 import { Puzzle, Trash2, Plus } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import { Badge } from "@/components/ui/badge"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { useCargosDeEmpresa } from "@/features/cargos/api"
 import {
   useCompetencias,
   useGuardarCompetencia,
   useEliminarCompetencia,
+  type AlcanceCompetencia,
 } from "./api"
+
+type TipoAlcance = "general" | "cargo" | "area"
 
 export function CompetenciasPanel({ empresaId }: { empresaId: string }) {
   const competencias = useCompetencias(empresaId)
+  const cargosQuery = useCargosDeEmpresa(empresaId)
   const guardar = useGuardarCompetencia(empresaId)
   const eliminar = useEliminarCompetencia(empresaId)
   const [nombre, setNombre] = useState("")
   const [descripcion, setDescripcion] = useState("")
+  const [tipoAlcance, setTipoAlcance] = useState<TipoAlcance>("general")
+  const [cargoElegido, setCargoElegido] = useState("")
+  const [areaElegida, setAreaElegida] = useState("")
+
+  const cargos = cargosQuery.data ?? []
+  // Áreas = valores distintos de cargos.departamento — no hay una
+  // tabla de áreas aparte, se reutiliza ese campo que ya existe.
+  // Depende de cargosQuery.data (referencia estable de react-query),
+  // no de `cargos` — ese `?? []` crea un array nuevo en cada render y
+  // haría que este useMemo nunca memoizara nada de verdad.
+  const areas = useMemo(
+    () =>
+      Array.from(
+        new Set((cargosQuery.data ?? []).map((c) => c.departamento).filter((d): d is string => !!d))
+      ),
+    [cargosQuery.data]
+  )
+
+  function cargoNombre(id: string | null) {
+    return id ? cargos.find((c) => c.id === id)?.nombre : null
+  }
 
   async function agregar() {
     if (!nombre.trim()) return
+    let alcance: AlcanceCompetencia = { tipo: "general" }
+    if (tipoAlcance === "cargo") {
+      if (!cargoElegido) {
+        toast.error("Elegí a qué cargo aplica.")
+        return
+      }
+      alcance = { tipo: "cargo", cargoId: cargoElegido }
+    } else if (tipoAlcance === "area") {
+      if (!areaElegida) {
+        toast.error("Elegí a qué área aplica.")
+        return
+      }
+      alcance = { tipo: "area", area: areaElegida }
+    }
     try {
       await guardar.mutateAsync({
         nombre: nombre.trim(),
         descripcion: descripcion.trim(),
         orden: competencias.data?.length ?? 0,
+        alcance,
       })
       setNombre("")
       setDescripcion("")
+      setTipoAlcance("general")
+      setCargoElegido("")
+      setAreaElegida("")
       toast.success("Competencia agregada")
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Error al guardar")
@@ -41,8 +93,10 @@ export function CompetenciasPanel({ empresaId }: { empresaId: string }) {
           <Puzzle className="size-4 text-muted-foreground" /> Competencias / comportamientos evaluados
         </CardTitle>
         <p className="text-sm text-muted-foreground">
-          Aplican a todos los cargos de esta empresa. Jefes y colaboradores
-          las califican del 2 al 10 en el flujo de evaluación.
+          Las generales aplican a todos los cargos. También podés crear
+          competencias específicas para un cargo puntual o para un área —
+          se suman a las generales cuando se evalúa a alguien de ese
+          cargo o área. Jefes y colaboradores las califican del 2 al 10.
         </p>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -52,7 +106,16 @@ export function CompetenciasPanel({ empresaId }: { empresaId: string }) {
             className="flex items-start justify-between gap-3 rounded-lg border border-border p-3"
           >
             <div>
-              <div className="text-sm font-medium text-foreground">{c.nombre}</div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-sm font-medium text-foreground">{c.nombre}</span>
+                {c.cargo_id ? (
+                  <Badge variant="outline">{cargoNombre(c.cargo_id) ?? "Cargo"}</Badge>
+                ) : c.area ? (
+                  <Badge variant="outline">Área: {c.area}</Badge>
+                ) : (
+                  <Badge variant="secondary">General</Badge>
+                )}
+              </div>
               {c.descripcion && (
                 <div className="text-xs text-muted-foreground">{c.descripcion}</div>
               )}
@@ -60,6 +123,7 @@ export function CompetenciasPanel({ empresaId }: { empresaId: string }) {
             <Button
               variant="ghost"
               size="icon-xs"
+              className="max-sm:size-10"
               onClick={() =>
                 eliminar.mutate(c.id, {
                   onSuccess: () => toast.success("Eliminada"),
@@ -94,6 +158,53 @@ export function CompetenciasPanel({ empresaId }: { empresaId: string }) {
             value={descripcion}
             onChange={(e) => setDescripcion(e.target.value)}
           />
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              value={tipoAlcance}
+              onValueChange={(v) => {
+                setTipoAlcance((v as TipoAlcance) ?? "general")
+                setCargoElegido("")
+                setAreaElegida("")
+              }}
+            >
+              <SelectTrigger className="w-[220px]">
+                <SelectValue placeholder="Alcance" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="general">General (todos los cargos)</SelectItem>
+                <SelectItem value="cargo">Un cargo específico</SelectItem>
+                <SelectItem value="area">Un área</SelectItem>
+              </SelectContent>
+            </Select>
+            {tipoAlcance === "cargo" && (
+              <Select value={cargoElegido} onValueChange={(v) => setCargoElegido(v ?? "")}>
+                <SelectTrigger className="w-[220px]">
+                  <SelectValue placeholder="Elegir cargo" />
+                </SelectTrigger>
+                <SelectContent>
+                  {cargos.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.nombre}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            {tipoAlcance === "area" && (
+              <Select value={areaElegida} onValueChange={(v) => setAreaElegida(v ?? "")}>
+                <SelectTrigger className="w-[220px]">
+                  <SelectValue placeholder="Elegir área" />
+                </SelectTrigger>
+                <SelectContent>
+                  {areas.map((a) => (
+                    <SelectItem key={a} value={a}>
+                      {a}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </div>
           <Button size="sm" onClick={agregar} disabled={guardar.isPending || !nombre.trim()}>
             <Plus className="size-4" /> Agregar competencia
           </Button>
