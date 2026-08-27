@@ -44,6 +44,8 @@ export function DashboardPage() {
   const empleadosSel = useEmpleadosDeEmpresa(empresaSelId)
   const empresaSelNombre = empresas.data?.find((e) => e.id === empresaSelId)?.nombre
 
+  const [activeTab, setActiveTab] = useState("empresas")
+
   return (
     <PageShell
       title="SISDEC · Admin"
@@ -56,11 +58,17 @@ export function DashboardPage() {
       }
     >
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Kpi label="Empresas" value={kpis.data?.total_empresas} icon={Building2} />
+        <Kpi 
+          label="Empresas" 
+          value={kpis.data?.total_empresas} 
+          icon={Building2} 
+          onClick={() => setActiveTab("empresas")} 
+        />
         <Kpi
           label="Evaluaciones"
           value={kpis.data?.total_evaluaciones}
           icon={ClipboardList}
+          onClick={() => setActiveTab("evaluaciones")}
         />
         <Kpi
           label="Promedio global"
@@ -75,10 +83,11 @@ export function DashboardPage() {
           label="Comportamientos"
           value={kpis.data?.total_evaluaciones_comportamientos}
           icon={Puzzle}
+          onClick={() => setActiveTab("competencias")}
         />
       </div>
 
-      <Tabs defaultValue="empresas" className="mb-4">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="mb-4">
         {/* flex-wrap: en mobile, TabsList (227px) + botón (148px, no
             encoge — todos los <Button> traen shrink-0) no entran en una
             sola fila de ~358px de ancho útil. Sin wrap, la fila entera
@@ -89,16 +98,16 @@ export function DashboardPage() {
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <TabsList>
             <TabsTrigger value="empresas">
-              <Building2 className="size-4" /> Empresas
+              <Building2 className="size-4" /> Gestionar Empresas
             </TabsTrigger>
             <TabsTrigger value="evaluaciones">
-              <ClipboardList className="size-4" /> Evaluaciones
+              <ClipboardList className="size-4" /> Ver Evaluaciones
             </TabsTrigger>
             <TabsTrigger value="competencias">
-              <Puzzle className="size-4" /> Competencias
+              <Puzzle className="size-4" /> Configurar Competencias
             </TabsTrigger>
             <TabsTrigger value="promociones">
-              <TrendingUp className="size-4" /> Promociones
+              <TrendingUp className="size-4" /> Aprobar Promociones
             </TabsTrigger>
           </TabsList>
           <Button onClick={() => nuevaEmpresa.setOpen(true)}>
@@ -454,13 +463,21 @@ function Kpi({
   label,
   value,
   icon: Icon,
+  onClick,
 }: {
   label: string
   value: number | string | null | undefined
   icon: LucideIcon
+  onClick?: () => void
 }) {
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
+    <div 
+      className={`flex items-center gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm ${onClick ? "cursor-pointer transition-colors hover:bg-muted/50 active:bg-muted" : ""}`}
+      onClick={onClick}
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={onClick ? (e) => e.key === "Enter" && onClick() : undefined}
+    >
       <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-brand-border bg-brand-soft">
         <Icon className="size-5 text-brand-foreground" strokeWidth={1.75} />
       </div>
