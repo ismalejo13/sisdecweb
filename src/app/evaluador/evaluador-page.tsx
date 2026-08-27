@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useMemo, useState, useEffect } from "react"
 import { useSearchParams } from "react-router-dom"
 import { useQuery } from "@tanstack/react-query"
 import { CircleCheck, TriangleAlert, Ban, Undo2 } from "lucide-react"
@@ -25,6 +25,8 @@ import {
 } from "@/lib/escalas"
 import { useFuncionesDeCargo } from "@/features/cargos/api"
 import { useCompetenciasAplicables } from "@/features/competencias/api"
+import { usePromocionActivaDeEmpleado } from "@/features/promociones/api"
+import { useEmpleadoCargosAdicionales } from "@/features/empleados/api"
 import type { TipoEvaluacion } from "@/types/database"
 import type { FuncionCalificada } from "@/features/autoevaluacion/api"
 import {
@@ -98,6 +100,12 @@ function EvaluadorWizard({ empresa }: { empresa: { id: string; nombre: string } 
   const [step, setStep] = useState(0)
   const [evaluadorNombre, setEvaluadorNombre] = useState("")
   const [empleadoId, setEmpleadoId] = useState("")
+  const [cargoEvaluadoId, setCargoEvaluadoId] = useState<string | null>(null)
+  
+  useEffect(() => {
+    setCargoEvaluadoId(null)
+  }, [empleadoId])
+
   const [rol, setRol] = useState<TipoEvaluacion | "">("")
   const [errorIdentidad, setErrorIdentidad] = useState<string | null>(null)
   const [verificando, setVerificando] = useState(false)
@@ -136,15 +144,33 @@ function EvaluadorWizard({ empresa }: { empresa: { id: string; nombre: string } 
     [empleadosQuery.data]
   )
   const empleadoSel = empleados.find((e) => e.id === empleadoId) ?? null
+
+  const promocionQuery = usePromocionActivaDeEmpleado(empleadoSel?.id ?? null)
+  const cargosAdicionalesQuery = useEmpleadoCargosAdicionales(empleadoSel?.id ?? null)
+
+  const cargoAUsar = useMemo(() => {
+    if (!cargoEvaluadoId || cargoEvaluadoId === empleadoSel?.cargoId) {
+      return { id: empleadoSel?.cargoId ?? null, nombre: empleadoSel?.cargoNombre ?? null, esPromocion: false }
+    }
+    if (promocionQuery.data?.cargo_destino_id === cargoEvaluadoId) {
+      return { id: cargoEvaluadoId, nombre: promocionQuery.data.cargo_destino?.nombre ?? "Cargo", esPromocion: true }
+    }
+    const extra = cargosAdicionalesQuery.data?.find((c) => c.cargo_id === cargoEvaluadoId)
+    if (extra) {
+      return { id: cargoEvaluadoId, nombre: extra.cargos?.nombre ?? "Cargo", esPromocion: false }
+    }
+    return { id: empleadoSel?.cargoId ?? null, nombre: empleadoSel?.cargoNombre ?? null, esPromocion: false }
+  }, [cargoEvaluadoId, empleadoSel, promocionQuery.data, cargosAdicionalesQuery.data])
+
   const competenciasQuery = useCompetenciasAplicables(
     empresa.id,
-    empleadoSel?.cargoId ?? null,
+    cargoAUsar.id,
     empleadoSel?.area ?? null
   )
 
   const funcionesQuery = useFuncionesDeCargo(
-    empleadoSel?.cargoId ?? null,
-    empleadoSel?.cargoKey ?? null
+    cargoAUsar.id,
+    cargoAUsar.id === empleadoSel?.cargoId ? empleadoSel?.cargoKey : null
   )
   const funciones = useMemo(() => funcionesQuery.data ?? [], [funcionesQuery.data])
   const prioridadCruda = useMemo(
@@ -180,13 +206,19 @@ function EvaluadorWizard({ empresa }: { empresa: { id: string; nombre: string } 
       setErrorIdentidad("Selecciona tu rol.")
       return
     }
+    const hasOpcionesCargo = !!promocionQuery.data || (cargosAdicionalesQuery.data && cargosAdicionalesQuery.data.length > 0)
+    if (hasOpcionesCargo && !cargoEvaluadoId) {
+      setErrorIdentidad("Este empleado tiene opciones de cargo adicionales. Por favor, selecciona bajo qué cargo lo vas a evaluar (arriba).")
+      return
+    }
+
     setVerificando(true)
     try {
       const [dup, dupComp, auto, yaCalificoFunciones] = await Promise.all([
-        yaExisteEvaluacion(empleadoSel.id, rol),
+        yaExisteEvaluacion(empleadoSel.id, rol, cargoAUsar.id),
         yaExisteComportamiento(empleadoSel.id, rol),
-        obtenerPrioridadAuto(empleadoSel.id),
-        yaExisteCalificacionFunciones(empleadoSel.id, rolParaCalificacionFunciones(rol)),
+        obtenerPrioridadAuto(empleadoSel.id, cargoAUsar.id),
+        yaExisteCalificacionFunciones(empleadoSel.id, rolParaCalificacionFunciones(rol), cargoAUsar.id),
       ])
       if (dup && dupComp) {
         setErrorIdentidad(
@@ -208,7 +240,8 @@ function EvaluadorWizard({ empresa }: { empresa: { id: string; nombre: string } 
         // de arriba trae la versión más reciente).
         const guardadas = await obtenerCalificacionFuncionesGuardada(
           empleadoSel.id,
-          rolParaCalificacionFunciones(rol)
+          rolParaCalificacionFunciones(rol),
+          cargoAUsar.id
         )
         setCalifsFunciones(guardadas)
         setStep(2)
@@ -237,8 +270,8 @@ function EvaluadorWizard({ empresa }: { empresa: { id: string; nombre: string } 
       await guardarCalificacionFunciones({
         empresaId: empresa.id,
         empleadoId: empleadoSel.id,
-        cargoId: empleadoSel.cargoId,
-        cargoNombre: empleadoSel.cargoNombre,
+        cargoId: cargoAUsar.id,
+        cargoNombre: cargoAUsar.nombre,
         empleadoNombre: empleadoSel.nombre,
         evaluadorNombre,
         rol: rolParaCalificacionFunciones(rol),
@@ -267,7 +300,7 @@ function EvaluadorWizard({ empresa }: { empresa: { id: string; nombre: string } 
       const r = await guardarEvaluacionDesempeno({
         empresaId: empresa.id,
         empleadoId: empleadoSel.id,
-        cargoId: empleadoSel.cargoId,
+        cargoId: cargoAUsar.id,
         empleadoNombre: empleadoSel.nombre,
         evaluadorNombre,
         tipo: rol,
@@ -368,6 +401,38 @@ function EvaluadorWizard({ empresa }: { empresa: { id: string; nombre: string } 
                 </SelectContent>
               </Select>
             </div>
+            
+            {empleadoId && empleadoSel && (!!promocionQuery.data || (cargosAdicionalesQuery.data && cargosAdicionalesQuery.data.length > 0)) && (
+              <div className="animate-in fade-in slide-in-from-top-2">
+                <label className="mb-1.5 block text-sm font-medium" htmlFor="evaluador-cargo">
+                  ¿Bajo qué cargo vas a evaluar? *
+                </label>
+                <Select
+                  value={cargoEvaluadoId ?? ""}
+                  onValueChange={setCargoEvaluadoId}
+                >
+                  <SelectTrigger id="evaluador-cargo" className="w-full">
+                    <SelectValue placeholder="Selecciona el cargo a evaluar" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={empleadoSel.cargoId ?? "main"}>
+                      {empleadoSel.cargoNombre ?? "Sin cargo principal"} (Cargo actual)
+                    </SelectItem>
+                    {promocionQuery.data && (
+                      <SelectItem value={promocionQuery.data.cargo_destino_id}>
+                        {promocionQuery.data.cargo_destino?.nombre} (Promoción)
+                      </SelectItem>
+                    )}
+                    {cargosAdicionalesQuery.data?.map((c) => (
+                      <SelectItem key={c.cargo_id} value={c.cargo_id}>
+                        {c.cargos?.nombre} (Cargo adicional)
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
             <div>
               {/* No es <label>: "Tu rol" encabeza un grupo de botones, no
                   un solo campo — un label sin for ni anidar dispara "No

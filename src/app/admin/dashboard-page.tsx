@@ -26,6 +26,8 @@ import { RankingTable } from "@/features/empleados/ranking-table"
 import { Organigrama } from "@/features/empleados/organigrama"
 import { VincularJefePanel } from "@/features/empleados/vincular-jefe-panel"
 import { CompetenciasPanel } from "@/features/competencias/competencias-panel"
+import { CargosFuncionesPanel } from "@/features/cargos/cargos-funciones-panel"
+import { PromocionesPanel } from "@/features/promociones/promociones-panel"
 import { AsistentePanel } from "@/features/asistente/asistente-panel"
 import { exportarExcel } from "@/lib/export"
 
@@ -94,6 +96,9 @@ export function DashboardPage() {
             </TabsTrigger>
             <TabsTrigger value="competencias">
               <Puzzle className="size-4" /> Competencias
+            </TabsTrigger>
+            <TabsTrigger value="promociones">
+              <TrendingUp className="size-4" /> Promociones
             </TabsTrigger>
           </TabsList>
           <Button onClick={() => nuevaEmpresa.setOpen(true)}>
@@ -184,6 +189,18 @@ export function DashboardPage() {
             }))}
             empresaId={empresaSelId}
             onEmpresaIdChange={setEmpresaSelId}
+          />
+        </TabsContent>
+
+        <TabsContent value="promociones">
+          <PromocionesTab
+            empresas={(empresas.data ?? []).map((e) => ({
+              id: e.id,
+              nombre: e.nombre,
+            }))}
+            empresaId={empresaSelId}
+            onEmpresaIdChange={setEmpresaSelId}
+            empleados={empleadosSel}
           />
         </TabsContent>
       </Tabs>
@@ -368,6 +385,67 @@ function CompetenciasTab({
         </Select>
       </div>
       {empresaId && <CompetenciasPanel empresaId={empresaId} />}
+      {empresaId && <CargosFuncionesPanel empresaId={empresaId} />}
+    </div>
+  )
+}
+
+function PromocionesTab({
+  empresas,
+  empresaId,
+  onEmpresaIdChange,
+  empleados,
+}: {
+  empresas: { id: string; nombre: string }[]
+  empresaId: string | null
+  onEmpresaIdChange: (id: string) => void
+  empleados: ReturnType<typeof useEmpleadosDeEmpresa>
+}) {
+  useEffect(() => {
+    if (!empresaId && empresas.length) onEmpresaIdChange(empresas[0].id)
+  }, [empresas, empresaId, onEmpresaIdChange])
+
+  if (!empresas.length) {
+    return (
+      <ComingSoon
+        icon={TrendingUp}
+        title="Todavía no hay empresas"
+        description="Crea una empresa primero desde el tab Empresas."
+        fase="Empieza aquí"
+      />
+    )
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="max-w-xs">
+        <Select
+          value={empresaId ?? undefined}
+          onValueChange={(v) => v && onEmpresaIdChange(v)}
+          items={Object.fromEntries(empresas.map((e) => [e.id, e.nombre]))}
+        >
+          <SelectTrigger>
+            <SelectValue placeholder="Selecciona una empresa" />
+          </SelectTrigger>
+          <SelectContent>
+            {empresas.map((e) => (
+              <SelectItem key={e.id} value={e.id}>
+                {e.nombre}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      {empresaId && (
+        <PromocionesPanel
+          empresaId={empresaId}
+          empleados={(empleados.data ?? []).map((e) => ({
+            id: e.id,
+            nombre: e.nombre,
+            cargo_id: e.cargo_id,
+          }))}
+        />
+      )}
     </div>
   )
 }

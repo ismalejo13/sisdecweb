@@ -21,17 +21,21 @@ export function useEmpleado(empleadoId: string | null) {
  * directo haya calificado (priorizado) sus funciones primero — sin
  * eso no hay con qué promediar ni qué mostrarle como "sus funciones
  * claves". */
-export function useJefeYaCalificoFunciones(empleadoId: string | null) {
+export function useJefeYaCalificoFunciones(empleadoId: string | null, cargoId: string | null) {
   return useQuery({
-    queryKey: ["jefe-califico-funciones", empleadoId],
+    queryKey: ["jefe-califico-funciones", empleadoId, cargoId],
     enabled: !!empleadoId,
     queryFn: async () => {
-      const { data, error } = await supabase
+      let q = supabase
         .from("calificacion_funciones")
         .select("id")
         .eq("empleado_id", empleadoId as string)
         .eq("rol", "jefe")
-        .maybeSingle()
+      
+      if (cargoId) q = q.eq("cargo_id", cargoId)
+      else q = q.is("cargo_id", null)
+
+      const { data, error } = await q.maybeSingle()
       if (error) throw error
       return !!data
     },
@@ -42,19 +46,21 @@ export function useJefeYaCalificoFunciones(empleadoId: string | null) {
  * empleado (frecuencia/consecuencia/complejidad, no el desempeño) —
  * para promediarla con lo que el empleado califique en su propia
  * autoevaluación. */
-export function useCalificacionJefe(empleadoId: string | null) {
+export function useCalificacionJefe(empleadoId: string | null, cargoId: string | null) {
   return useQuery({
-    queryKey: ["calificacion-jefe", empleadoId],
+    queryKey: ["calificacion-jefe", empleadoId, cargoId],
     enabled: !!empleadoId,
     queryFn: async (): Promise<FuncionCalificada[]> => {
-      const { data, error } = await supabase
+      let q = supabase
         .from("calificacion_funciones")
         .select("calificaciones")
         .eq("empleado_id", empleadoId as string)
         .eq("rol", "jefe")
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle()
+
+      if (cargoId) q = q.eq("cargo_id", cargoId)
+      else q = q.is("cargo_id", null)
+
+      const { data, error } = await q.order("created_at", { ascending: false }).limit(1).maybeSingle()
       if (error) throw error
       const raw = data?.calificaciones
       if (!Array.isArray(raw)) return []
@@ -72,17 +78,21 @@ export function useCalificacionJefe(empleadoId: string | null) {
   })
 }
 
-export function useAutoevaluacionExistente(empleadoId: string | null) {
+export function useAutoevaluacionExistente(empleadoId: string | null, cargoId: string | null) {
   return useQuery({
-    queryKey: ["autoevaluacion-existente", empleadoId],
+    queryKey: ["autoevaluacion-existente", empleadoId, cargoId],
     enabled: !!empleadoId,
     queryFn: async () => {
-      const { data, error } = await supabase
+      let q = supabase
         .from("evaluaciones")
         .select("id, promedio_auto, promedio")
         .eq("empleado_id", empleadoId as string)
         .eq("tipo", "auto")
-        .maybeSingle()
+
+      if (cargoId) q = q.eq("cargo_id", cargoId)
+      else q = q.is("cargo_id", null)
+
+      const { data, error } = await q.maybeSingle()
       if (error) throw error
       return data
     },

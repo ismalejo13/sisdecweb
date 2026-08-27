@@ -25,6 +25,15 @@ import {
   type FuncionCalificada,
 } from "@/features/autoevaluacion/api"
 import { calcularPrioridadCombinada } from "@/features/evaluador/api"
+import { usePromocionActivaDeEmpleado } from "@/features/promociones/api"
+import { useEmpleadoCargosAdicionales } from "@/features/empleados/api"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 
 export function AutoevaluacionPage() {
   const [params] = useSearchParams()
@@ -35,9 +44,30 @@ export function AutoevaluacionPage() {
   // Los hooks se llaman siempre, sin importar si faltan params —
   // enabled:false los deja inertes en vez de violar las reglas de hooks
   // (antes había un `return` temprano ANTES de estos hooks).
+  const [cargoEvaluadoId, setCargoEvaluadoId] = useState<string | null>(null)
+
   const empleadoQuery = useEmpleado(empleadoId)
-  const existenteQuery = useAutoevaluacionExistente(empleadoId)
-  const jefeCalificoQuery = useJefeYaCalificoFunciones(empleadoId)
+  const empleado = empleadoQuery.data
+
+  const promocionQuery = usePromocionActivaDeEmpleado(empleadoId)
+  const cargosAdicionalesQuery = useEmpleadoCargosAdicionales(empleadoId)
+
+  const cargoAUsar = useMemo(() => {
+    if (!cargoEvaluadoId || cargoEvaluadoId === empleado?.cargos?.id) {
+      return { id: empleado?.cargos?.id ?? null, nombre: empleado?.cargos?.nombre ?? null, cargoKey: empleado?.cargos?.cargo_key ?? null }
+    }
+    if (promocionQuery.data?.cargo_destino_id === cargoEvaluadoId) {
+      return { id: cargoEvaluadoId, nombre: promocionQuery.data.cargo_destino?.nombre ?? "Cargo", cargoKey: null }
+    }
+    const extra = cargosAdicionalesQuery.data?.find((c) => c.cargo_id === cargoEvaluadoId)
+    if (extra) {
+      return { id: cargoEvaluadoId, nombre: extra.cargos?.nombre ?? "Cargo", cargoKey: null }
+    }
+    return { id: empleado?.cargos?.id ?? null, nombre: empleado?.cargos?.nombre ?? null, cargoKey: empleado?.cargos?.cargo_key ?? null }
+  }, [cargoEvaluadoId, empleado, promocionQuery.data, cargosAdicionalesQuery.data])
+
+  const existenteQuery = useAutoevaluacionExistente(empleadoId, cargoAUsar.id)
+  const jefeCalificoQuery = useJefeYaCalificoFunciones(empleadoId, cargoAUsar.id)
 
   if (!empresaToken || !empleadoId) {
     return (
@@ -48,16 +78,58 @@ export function AutoevaluacionPage() {
     )
   }
 
-  if (empleadoQuery.isLoading || existenteQuery.isLoading || jefeCalificoQuery.isLoading) {
+  if (empleadoQuery.isLoading || promocionQuery.isLoading || cargosAdicionalesQuery.isLoading) {
     return <LoadingScreen />
   }
-  if (empleadoQuery.isError || !empleadoQuery.data) {
+  if (empleadoQuery.isError || !empleado) {
     return (
       <ErrorScreen
         titulo="Empleado no encontrado"
         mensaje="El enlace no corresponde a ningún registro válido."
       />
     )
+  }
+
+  const hasOpcionesCargo = !!promocionQuery.data || (cargosAdicionalesQuery.data && cargosAdicionalesQuery.data.length > 0)
+  if (hasOpcionesCargo && !cargoEvaluadoId) {
+    return (
+      <PageShell title="SISDEC" subtitle="Autoevaluación" pill="Empleado">
+        <Card>
+          <CardContent className="space-y-4 pt-10 pb-8 px-6">
+            <h2 className="text-xl font-heading text-foreground text-center">¿Bajo qué cargo vas a autoevaluarte?</h2>
+            <p className="text-sm text-muted-foreground text-center max-w-md mx-auto mb-6">
+              Tienes opciones de cargo adicionales activas. Selecciona el cargo correspondiente a esta autoevaluación.
+            </p>
+            <div className="max-w-xs mx-auto">
+              <Select value={cargoEvaluadoId ?? ""} onValueChange={setCargoEvaluadoId}>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Selecciona el cargo" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={empleado.cargos?.id ?? "main"}>
+                    {empleado.cargos?.nombre ?? "Sin cargo principal"} (Cargo actual)
+                  </SelectItem>
+                  {promocionQuery.data && (
+                    <SelectItem value={promocionQuery.data.cargo_destino_id}>
+                      {promocionQuery.data.cargo_destino?.nombre} (Promoción)
+                    </SelectItem>
+                  )}
+                  {cargosAdicionalesQuery.data?.map((c) => (
+                    <SelectItem key={c.cargo_id} value={c.cargo_id}>
+                      {c.cargos?.nombre} (Cargo adicional)
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </CardContent>
+        </Card>
+      </PageShell>
+    )
+  }
+
+  if (existenteQuery.isLoading || jefeCalificoQuery.isLoading) {
+    return <LoadingScreen />
   }
   if (existenteQuery.data) {
     return (
@@ -95,14 +167,13 @@ export function AutoevaluacionPage() {
     )
   }
 
-  return <Wizard empleado={empleadoQuery.data} />
+  return <Wizard empleado={empleado} cargo={cargoAUsar} />
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function Wizard({ empleado }: { empleado: any }) {
-  const cargo = empleado.cargos
-  const funcionesQuery = useFuncionesDeCargo(cargo?.id ?? null, cargo?.cargo_key ?? null)
-  const calificacionJefeQuery = useCalificacionJefe(empleado.id)
+function Wizard({ empleado, cargo }: { empleado: any, cargo: { id: string | null, nombre: string | null, cargoKey: string | null } }) {
+  const funcionesQuery = useFuncionesDeCargo(cargo.id, cargo.cargoKey)
+  const calificacionJefeQuery = useCalificacionJefe(empleado.id, cargo.id)
 
   const [step, setStep] = useState(0)
   const [califs, setCalifs] = useState<

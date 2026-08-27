@@ -33,6 +33,7 @@ export type TipoEvaluacion =
   | "colaborador2"
   | "colaborador3"
   | "colaborador4"
+  | "promocion"
 
 export type RolCalificacion = "jefe" | "colaborador"
 
@@ -316,6 +317,51 @@ export interface Database {
           Database["public"]["Tables"]["admin_usuarios"]["Row"]
         > & { user_id: string; email: string }
         Update: Partial<Database["public"]["Tables"]["admin_usuarios"]["Row"]>
+        Relationships: []
+      }
+      autorizaciones_promocion: {
+        Row: {
+          id: string
+          empresa_id: string
+          empleado_id: string
+          cargo_origen_id: string | null
+          cargo_destino_id: string
+          autorizado_por: string
+          notas: string | null
+          activa: boolean
+          created_at: string
+        }
+        Insert: Partial<
+          Database["public"]["Tables"]["autorizaciones_promocion"]["Row"]
+        > & {
+          empresa_id: string
+          empleado_id: string
+          cargo_destino_id: string
+          autorizado_por: string
+        }
+        Update: Partial<Database["public"]["Tables"]["autorizaciones_promocion"]["Row"]>
+        Relationships: []
+      }
+      empleado_cargos_adicionales: {
+        Row: {
+          id: string
+          empleado_id: string
+          empresa_id: string
+          cargo_id: string
+          autorizado_por: string
+          activo: boolean
+          notas: string | null
+          created_at: string
+        }
+        Insert: Partial<
+          Database["public"]["Tables"]["empleado_cargos_adicionales"]["Row"]
+        > & {
+          empleado_id: string
+          empresa_id: string
+          cargo_id: string
+          autorizado_por: string
+        }
+        Update: Partial<Database["public"]["Tables"]["empleado_cargos_adicionales"]["Row"]>
         Relationships: []
       }
     }

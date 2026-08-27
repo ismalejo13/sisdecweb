@@ -199,3 +199,22 @@ export function useVincularJefe() {
     },
   })
 }
+
+/** Cargos adicionales activos de un empleado (asignados con autorizacion).
+ *  Se usa en el flujo de evaluacion para preguntar bajo que cargo se evalua. */
+export function useEmpleadoCargosAdicionales(empleadoId: string | null) {
+  return useQuery({
+    queryKey: ["cargos-adicionales", empleadoId],
+    enabled: !!empleadoId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("empleado_cargos_adicionales")
+        .select("*, cargos(id, nombre, departamento)")
+        .eq("empleado_id", empleadoId as string)
+        .eq("activo", true)
+        .order("created_at")
+      if (error) throw error
+      return data
+    },
+  })
+}

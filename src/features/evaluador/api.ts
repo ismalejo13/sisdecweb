@@ -43,13 +43,20 @@ export function calcularPrioridadCombinada(
  * que el empleado haya calificado mientras tanto). Función suelta, no
  * hook: se llama de forma imperativa desde confirmarIdentidad(), igual
  * que yaExisteEvaluacion/yaExisteComportamiento. */
-export async function yaExisteCalificacionFunciones(empleadoId: string, rol: RolCalificacion) {
-  const { data, error } = await supabase
+export async function yaExisteCalificacionFunciones(empleadoId: string, rol: RolCalificacion, cargoId: string | null) {
+  let q = supabase
     .from("calificacion_funciones")
     .select("id")
     .eq("empleado_id", empleadoId)
     .eq("rol", rol)
-    .maybeSingle()
+  
+  if (cargoId) {
+    q = q.eq("cargo_id", cargoId)
+  } else {
+    q = q.is("cargo_id", null)
+  }
+
+  const { data, error } = await q.maybeSingle()
   if (error) throw error
   return !!data
 }
@@ -59,16 +66,22 @@ export async function yaExisteCalificacionFunciones(empleadoId: string, rol: Rol
  * terminar la evaluación de desempeño en otra visita. */
 export async function obtenerCalificacionFuncionesGuardada(
   empleadoId: string,
-  rol: RolCalificacion
+  rol: RolCalificacion,
+  cargoId: string | null
 ): Promise<Record<number, { frecuencia: number; consecuencia: number; complejidad: number }>> {
-  const { data, error } = await supabase
+  let q = supabase
     .from("calificacion_funciones")
     .select("calificaciones")
     .eq("empleado_id", empleadoId)
     .eq("rol", rol)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle()
+
+  if (cargoId) {
+    q = q.eq("cargo_id", cargoId)
+  } else {
+    q = q.is("cargo_id", null)
+  }
+
+  const { data, error } = await q.order("created_at", { ascending: false }).limit(1).maybeSingle()
   if (error) throw error
   const raw = data?.calificaciones
   if (!Array.isArray(raw)) return {}
@@ -101,13 +114,20 @@ export function rolParaCalificacionFunciones(rol: TipoEvaluacion): RolCalificaci
   return rol === "jefe" ? "jefe" : "colaborador"
 }
 
-export async function yaExisteEvaluacion(empleadoId: string, tipo: TipoEvaluacion) {
-  const { data, error } = await supabase
+export async function yaExisteEvaluacion(empleadoId: string, tipo: TipoEvaluacion, cargoId: string | null) {
+  let q = supabase
     .from("evaluaciones")
     .select("id")
     .eq("empleado_id", empleadoId)
     .eq("tipo", tipo)
-    .maybeSingle()
+  
+  if (cargoId) {
+    q = q.eq("cargo_id", cargoId)
+  } else {
+    q = q.is("cargo_id", null)
+  }
+
+  const { data, error } = await q.maybeSingle()
   if (error) throw error
   return !!data
 }
@@ -123,13 +143,20 @@ export async function yaExisteComportamiento(empleadoId: string, rol: TipoEvalua
   return !!data
 }
 
-export async function obtenerPrioridadAuto(empleadoId: string): Promise<FuncionCalificada[]> {
-  const { data } = await supabase
+export async function obtenerPrioridadAuto(empleadoId: string, cargoId: string | null): Promise<FuncionCalificada[]> {
+  let q = supabase
     .from("evaluaciones")
     .select("funciones_priorizadas")
     .eq("empleado_id", empleadoId)
     .eq("tipo", "auto")
-    .maybeSingle()
+
+  if (cargoId) {
+    q = q.eq("cargo_id", cargoId)
+  } else {
+    q = q.is("cargo_id", null)
+  }
+
+  const { data } = await q.maybeSingle()
   const raw = data?.funciones_priorizadas
   if (Array.isArray(raw)) return raw as unknown as FuncionCalificada[]
   return []
