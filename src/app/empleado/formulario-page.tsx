@@ -7,6 +7,7 @@ import { z } from "zod"
 import { useQuery } from "@tanstack/react-query"
 import { supabase, setEmpresaToken } from "@/lib/supabase"
 import { useCargosDeEmpresa } from "@/features/cargos/api"
+import { parsearFunciones } from "@/features/cargos/parse-funciones"
 import { registrarAnalisisOcupacional } from "@/features/formulario/submit"
 import { PageShell } from "@/components/shared/page-shell"
 import { Card, CardContent } from "@/components/ui/card"
@@ -343,6 +344,17 @@ function FormularioContenido({
                         <Input
                           placeholder={`Función ${i + 1}`}
                           {...form.register(`funcionesNuevas.${i}.valor` as const)}
+                          onPaste={(e) => {
+                            const text = e.clipboardData.getData("text")
+                            if (!text) return
+                            const parsed = parsearFunciones(text)
+                            if (parsed.length > 1) {
+                              e.preventDefault()
+                              form.setValue(`funcionesNuevas.${i}.valor`, parsed[0], { shouldValidate: true })
+                              const newItems = parsed.slice(1).map((v) => ({ valor: v }))
+                              funcionesArray.insert(i + 1, newItems)
+                            }
+                          }}
                         />
                         {funcionesArray.fields.length > 2 && (
                           <Button
