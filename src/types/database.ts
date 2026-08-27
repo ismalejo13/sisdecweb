@@ -131,7 +131,15 @@ export interface Database {
           nombre: string
         }
         Update: Partial<Database["public"]["Tables"]["empleados"]["Row"]>
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "empleados_cargo_id_fkey"
+            columns: ["cargo_id"]
+            isOneToOne: false
+            referencedRelation: "cargos"
+            referencedColumns: ["id"]
+          }
+        ]
       }
       evaluaciones: {
         Row: {
@@ -340,7 +348,15 @@ export interface Database {
           autorizado_por: string
         }
         Update: Partial<Database["public"]["Tables"]["autorizaciones_promocion"]["Row"]>
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "autorizaciones_promocion_cargo_destino_id_fkey"
+            columns: ["cargo_destino_id"]
+            isOneToOne: false
+            referencedRelation: "cargos"
+            referencedColumns: ["id"]
+          }
+        ]
       }
       empleado_cargos_adicionales: {
         Row: {
@@ -362,7 +378,15 @@ export interface Database {
           autorizado_por: string
         }
         Update: Partial<Database["public"]["Tables"]["empleado_cargos_adicionales"]["Row"]>
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "empleado_cargos_adicionales_cargo_id_fkey"
+            columns: ["cargo_id"]
+            isOneToOne: false
+            referencedRelation: "cargos"
+            referencedColumns: ["id"]
+          }
+        ]
       }
     }
     Views: {

@@ -1,4 +1,4 @@
-﻿import { useState } from "react"
+import { useState } from "react"
 import { toast } from "sonner"
 import { TrendingUp } from "lucide-react"
 import {
@@ -99,7 +99,7 @@ export function NuevaPromocionDialog({
             <label className="text-sm font-medium text-foreground">
               Empleado *
             </label>
-            <Select value={empleadoId} onValueChange={setEmpleadoId}>
+            <Select value={empleadoId} onValueChange={(val) => setEmpleadoId(val || "")}>
               <SelectTrigger>
                 <SelectValue placeholder="Selecciona un empleado" />
               </SelectTrigger>
@@ -118,7 +118,7 @@ export function NuevaPromocionDialog({
             <label className="text-sm font-medium text-foreground">
               Cargo destino (al que se lo promoveria) *
             </label>
-            <Select value={cargoDestinoId} onValueChange={setCargoDestinoId}>
+            <Select value={cargoDestinoId} onValueChange={(val) => setCargoDestinoId(val || "")}>
               <SelectTrigger>
                 <SelectValue placeholder="Selecciona el cargo superior" />
               </SelectTrigger>

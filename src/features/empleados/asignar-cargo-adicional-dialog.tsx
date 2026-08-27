@@ -1,4 +1,4 @@
-﻿import { useState } from "react"
+import { useState } from "react"
 import { toast } from "sonner"
 import { Layers } from "lucide-react"
 import {
@@ -107,7 +107,7 @@ export function AsignarCargoAdicionalDialog({
             <label className="text-sm font-medium text-foreground">
               Cargo adicional *
             </label>
-            <Select value={cargoId} onValueChange={setCargoId}>
+            <Select value={cargoId} onValueChange={(val) => setCargoId(val || "")}>
               <SelectTrigger>
                 <SelectValue placeholder="Selecciona el cargo adicional" />
               </SelectTrigger>
