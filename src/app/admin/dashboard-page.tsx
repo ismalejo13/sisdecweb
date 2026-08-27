@@ -96,21 +96,21 @@ export function DashboardPage() {
             contenerlo). Con wrap, el botón simplemente baja a su propia
             línea en pantallas chicas. */}
         <div className="mb-4 flex flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center">
-          <TabsList className="h-auto flex-wrap justify-start">
-            <TabsTrigger value="empresas" className="flex-1 sm:flex-none">
+          <TabsList className="w-full justify-start overflow-x-auto sm:w-auto [&::-webkit-scrollbar]:hidden">
+            <TabsTrigger value="empresas" className="shrink-0">
               <Building2 className="size-4" /> Gestionar Empresas
             </TabsTrigger>
-            <TabsTrigger value="evaluaciones" className="flex-1 sm:flex-none">
+            <TabsTrigger value="evaluaciones" className="shrink-0">
               <ClipboardList className="size-4" /> Ver Evaluaciones
             </TabsTrigger>
-            <TabsTrigger value="competencias" className="flex-1 sm:flex-none">
+            <TabsTrigger value="competencias" className="shrink-0">
               <Puzzle className="size-4" /> Configurar Competencias
             </TabsTrigger>
-            <TabsTrigger value="promociones" className="flex-1 sm:flex-none">
+            <TabsTrigger value="promociones" className="shrink-0">
               <TrendingUp className="size-4" /> Aprobar Promociones
             </TabsTrigger>
           </TabsList>
-          <Button onClick={() => nuevaEmpresa.setOpen(true)} className="w-full sm:w-auto">
+          <Button onClick={() => nuevaEmpresa.setOpen(true)} className="w-full shrink-0 sm:w-auto">
             <Plus className="size-4" /> Nueva empresa
           </Button>
         </div>
