@@ -1,4 +1,4 @@
-﻿import { useState } from "react"
+import { useState } from "react"
 import { toast } from "sonner"
 import { Layers, ChevronDown, ChevronRight, Upload, Trash2, Plus } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -9,6 +9,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { supabase } from "@/lib/supabase"
 import { useCargosDeEmpresa, useFuncionesCompletasDeCargo } from "@/features/cargos/api"
 import { ImportarFuncionesDialog } from "./importar-funciones-dialog"
+import { parsearFunciones } from "./parse-funciones"
 
 /** Panel de administracion de cargos y funciones de una empresa.
  *  Muestra todos los cargos propios (no globales) con sus funciones
@@ -91,6 +92,28 @@ function CargoItem({
     }
   }
 
+  async function handlePaste(e: React.ClipboardEvent<HTMLInputElement>) {
+    const text = e.clipboardData.getData("text")
+    if (!text) return
+
+    const parsed = parsearFunciones(text)
+    if (parsed.length > 1) {
+      e.preventDefault()
+      const rows = parsed.map((desc, i) => ({
+        cargo_id: cargoId,
+        numero: (funcionesQuery.data?.length ?? 0) + i + 1,
+        descripcion: desc,
+      }))
+      const { error } = await supabase.from("funciones").insert(rows)
+      if (error) {
+        toast.error(error.message)
+      } else {
+        toast.success(`${parsed.length} funciones agregadas`)
+        invalidar()
+      }
+    }
+  }
+
   async function eliminarFuncion(id: string) {
     const { error } = await supabase.from("funciones").delete().eq("id", id)
     if (error) {
@@ -169,6 +192,7 @@ function CargoItem({
               value={nuevaFuncion}
               onChange={(e) => setNuevaFuncion(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && agregarFuncion()}
+              onPaste={handlePaste}
               className="text-sm"
             />
             <Button
