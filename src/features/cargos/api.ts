@@ -48,3 +48,21 @@ export function useFuncionesDeCargo(cargoId: string | null, cargoKey?: string | 
     },
   })
 }
+
+/** Como useFuncionesDeCargo pero devuelve los objetos completos
+ * (id, numero, descripcion) para poder editarlos/eliminarlos. */
+export function useFuncionesCompletasDeCargo(cargoId: string | null) {
+  return useQuery({
+    queryKey: ["funciones", "completas", cargoId],
+    enabled: !!cargoId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("funciones")
+        .select("id, numero, descripcion")
+        .eq("cargo_id", cargoId as string)
+        .order("numero")
+      if (error) throw error
+      return data
+    },
+  })
+}

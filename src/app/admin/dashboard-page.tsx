@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import type { LucideIcon } from "lucide-react"
-import { Building2, ClipboardList, BarChart3, Puzzle, Download, Plus } from "lucide-react"
+import { Building2, ClipboardList, BarChart3, Puzzle, Download, Plus, TrendingUp } from "lucide-react"
 import { PageShell } from "@/components/shared/page-shell"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
@@ -92,6 +92,9 @@ export function DashboardPage() {
             <TabsTrigger value="evaluaciones">
               <ClipboardList className="size-4" /> Evaluaciones
             </TabsTrigger>
+            <TabsTrigger value="competencias">
+              <Puzzle className="size-4" /> Competencias
+            </TabsTrigger>
           </TabsList>
           <Button onClick={() => nuevaEmpresa.setOpen(true)}>
             <Plus className="size-4" /> Nueva empresa
@@ -170,6 +173,17 @@ export function DashboardPage() {
             empresaId={empresaSelId}
             onEmpresaIdChange={setEmpresaSelId}
             empleados={empleadosSel}
+          />
+        </TabsContent>
+
+        <TabsContent value="competencias">
+          <CompetenciasTab
+            empresas={(empresas.data ?? []).map((e) => ({
+              id: e.id,
+              nombre: e.nombre,
+            }))}
+            empresaId={empresaSelId}
+            onEmpresaIdChange={setEmpresaSelId}
           />
         </TabsContent>
       </Tabs>
@@ -295,8 +309,6 @@ function EvaluacionesTab({
             />
           </div>
 
-          {empresaId && <CompetenciasPanel empresaId={empresaId} />}
-
           <div ref={organigramaRef}>
             <h3 className="mb-2 font-heading text-lg text-foreground">
               Organigrama
@@ -307,6 +319,55 @@ function EvaluacionesTab({
           </div>
         </>
       )}
+    </div>
+  )
+}
+
+function CompetenciasTab({
+  empresas,
+  empresaId,
+  onEmpresaIdChange,
+}: {
+  empresas: { id: string; nombre: string }[]
+  empresaId: string | null
+  onEmpresaIdChange: (id: string) => void
+}) {
+  useEffect(() => {
+    if (!empresaId && empresas.length) onEmpresaIdChange(empresas[0].id)
+  }, [empresas, empresaId, onEmpresaIdChange])
+
+  if (!empresas.length) {
+    return (
+      <ComingSoon
+        icon={Puzzle}
+        title="Todavía no hay empresas"
+        description="Crea una empresa primero desde el tab Empresas."
+        fase="Empieza aquí"
+      />
+    )
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="max-w-xs">
+        <Select
+          value={empresaId ?? undefined}
+          onValueChange={(v) => v && onEmpresaIdChange(v)}
+          items={Object.fromEntries(empresas.map((e) => [e.id, e.nombre]))}
+        >
+          <SelectTrigger>
+            <SelectValue placeholder="Selecciona una empresa" />
+          </SelectTrigger>
+          <SelectContent>
+            {empresas.map((e) => (
+              <SelectItem key={e.id} value={e.id}>
+                {e.nombre}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      {empresaId && <CompetenciasPanel empresaId={empresaId} />}
     </div>
   )
 }
