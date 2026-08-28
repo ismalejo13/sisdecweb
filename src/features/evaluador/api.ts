@@ -47,13 +47,12 @@ export async function yaExisteCalificacionFunciones(empleadoId: string, rol: Rol
   let q = supabase
     .from("calificacion_funciones")
     .select("id")
-    .eq("empleado_id", empleadoId)
     .eq("rol", rol)
   
   if (cargoId) {
     q = q.eq("cargo_id", cargoId)
   } else {
-    q = q.is("cargo_id", null)
+    q = q.eq("empleado_id", empleadoId).is("cargo_id", null)
   }
 
   const { data, error } = await q.maybeSingle()
@@ -72,13 +71,12 @@ export async function obtenerCalificacionFuncionesGuardada(
   let q = supabase
     .from("calificacion_funciones")
     .select("calificaciones")
-    .eq("empleado_id", empleadoId)
     .eq("rol", rol)
 
   if (cargoId) {
     q = q.eq("cargo_id", cargoId)
   } else {
-    q = q.is("cargo_id", null)
+    q = q.eq("empleado_id", empleadoId).is("cargo_id", null)
   }
 
   const { data, error } = await q.order("created_at", { ascending: false }).limit(1).maybeSingle()

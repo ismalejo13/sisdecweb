@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import { useSearchParams, Link } from "react-router-dom"
-import { Lock, CircleCheck, TriangleAlert, X, ArrowRight, Plus } from "lucide-react"
+import { CircleCheck, TriangleAlert, X, ArrowRight, Plus } from "lucide-react"
 import { useForm, useFieldArray } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
@@ -127,8 +127,10 @@ function FormularioContenido({
   } | null>(null)
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null)
 
-  const blockKey = `formulario_enviado_${empresa.token_acceso}`
-  const yaBloqueado = typeof window !== "undefined" && localStorage.getItem(blockKey) === "1"
+  const blockKey = `formularios_enviados_${empresa.token_acceso}`
+  const enviadosLocal: string[] = typeof window !== "undefined" 
+    ? JSON.parse(localStorage.getItem(blockKey) || "[]") 
+    : []
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -165,6 +167,7 @@ function FormularioContenido({
     () => cargosQuery.data?.find((c) => c.id === cargoIdSeleccionado),
     [cargosQuery.data, cargoIdSeleccionado]
   )
+  const cargoYaEnviado = !esCargoNuevo && cargoIdSeleccionado ? enviadosLocal.includes(cargoIdSeleccionado) : false
 
   async function onSubmit(values: FormValues) {
     setErrorGeneral(null)
@@ -210,7 +213,10 @@ function FormularioContenido({
         observaciones: values.observaciones,
       })
 
-      localStorage.setItem(blockKey, "1")
+      if (cargoId) {
+        enviadosLocal.push(cargoId)
+        localStorage.setItem(blockKey, JSON.stringify(enviadosLocal))
+      }
       setEnviado({
         nombre: values.nombreEmpleado,
         cargoNombre,
@@ -222,22 +228,7 @@ function FormularioContenido({
     }
   }
 
-  if (yaBloqueado && !enviado) {
-    return (
-      <PageShell title="SISDEC" subtitle={empresa.nombre} pill="Empleado">
-        <Card>
-          <CardContent className="flex flex-col items-center gap-2 py-14 text-center">
-            <Lock className="size-9 text-muted-foreground" strokeWidth={1.5} />
-            <h2 className="font-heading text-xl">Formulario ya enviado</h2>
-            <p className="max-w-sm text-sm text-muted-foreground">
-              Este formulario ya fue completado desde este dispositivo. Si
-              crees que hay un error, contacta a tu administrador.
-            </p>
-          </CardContent>
-        </Card>
-      </PageShell>
-    )
-  }
+
 
   if (enviado) {
     const autoLink = `/autoevaluacion?empresa=${encodeURIComponent(empresa.token_acceso)}&empleado=${encodeURIComponent(enviado.empleadoId)}`
@@ -566,8 +557,14 @@ function FormularioContenido({
           {errorGeneral && (
             <p className="text-sm font-medium text-destructive">{errorGeneral}</p>
           )}
+          {cargoYaEnviado && (
+            <div className="flex items-center gap-2 rounded-lg bg-warning/10 p-3 text-sm text-warning-foreground">
+              <TriangleAlert className="size-4 shrink-0" />
+              <p>Ya enviaste un formulario para este cargo desde este dispositivo.</p>
+            </div>
+          )}
 
-          <Button type="submit" disabled={form.formState.isSubmitting} size="lg">
+          <Button type="submit" disabled={form.formState.isSubmitting || cargoYaEnviado} size="lg">
             {form.formState.isSubmitting ? "Enviando…" : "Enviar formulario"}
           </Button>
         </form>

@@ -11,8 +11,9 @@
 // falta compartirlo a mano desde acá.
 export const MODULOS_PROCESO = [
   { label: "1. Análisis ocupacional", path: "/formulario" },
-  { label: "2. Evaluación 360", path: "/evaluador" },
-  { label: "3. Informe", path: "/informe" },
+  { label: "2. Calificación de Funciones", path: "/calificacion" },
+  { label: "3. Evaluación 360", path: "/evaluador" },
+  { label: "4. Informe", path: "/informe" },
 ] as const
 
 /** Link relativo dentro de la SPA (no una página HTML aparte). */

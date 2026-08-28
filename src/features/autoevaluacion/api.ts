@@ -29,11 +29,10 @@ export function useJefeYaCalificoFunciones(empleadoId: string | null, cargoId: s
       let q = supabase
         .from("calificacion_funciones")
         .select("id")
-        .eq("empleado_id", empleadoId as string)
         .eq("rol", "jefe")
       
       if (cargoId) q = q.eq("cargo_id", cargoId)
-      else q = q.is("cargo_id", null)
+      else q = q.eq("empleado_id", empleadoId as string).is("cargo_id", null)
 
       const { data, error } = await q.maybeSingle()
       if (error) throw error
@@ -54,11 +53,10 @@ export function useCalificacionJefe(empleadoId: string | null, cargoId: string |
       let q = supabase
         .from("calificacion_funciones")
         .select("calificaciones")
-        .eq("empleado_id", empleadoId as string)
         .eq("rol", "jefe")
 
       if (cargoId) q = q.eq("cargo_id", cargoId)
-      else q = q.is("cargo_id", null)
+      else q = q.eq("empleado_id", empleadoId as string).is("cargo_id", null)
 
       const { data, error } = await q.order("created_at", { ascending: false }).limit(1).maybeSingle()
       if (error) throw error

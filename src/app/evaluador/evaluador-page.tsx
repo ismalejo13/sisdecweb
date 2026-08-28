@@ -1,7 +1,7 @@
 import { useMemo, useState, useEffect } from "react"
 import { useSearchParams } from "react-router-dom"
 import { useQuery } from "@tanstack/react-query"
-import { CircleCheck, TriangleAlert, Ban, Undo2 } from "lucide-react"
+import { CircleCheck, TriangleAlert } from "lucide-react"
 import { supabase, setEmpresaToken } from "@/lib/supabase"
 import { PageShell } from "@/components/shared/page-shell"
 import { Card, CardContent } from "@/components/ui/card"
@@ -16,13 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { ScalePicker } from "@/components/shared/scale-picker"
-import { Campo } from "@/components/shared/campo"
-import {
-  OPCIONES_FRECUENCIA,
-  OPCIONES_CONSECUENCIA,
-  OPCIONES_COMPLEJIDAD,
-  ESCALA_DESEMPENO,
-} from "@/lib/escalas"
+import { ESCALA_DESEMPENO } from "@/lib/escalas"
 import { useFuncionesDeCargo } from "@/features/cargos/api"
 import { useCompetenciasAplicables } from "@/features/competencias/api"
 import { usePromocionActivaDeEmpleado } from "@/features/promociones/api"
@@ -34,7 +28,6 @@ import {
   yaExisteEvaluacion,
   yaExisteComportamiento,
   obtenerPrioridadAuto,
-  guardarCalificacionFunciones,
   guardarEvaluacionDesempeno,
   guardarComportamientos,
   calcularPrioridadCombinada,
@@ -119,8 +112,8 @@ function EvaluadorWizard({ empresa }: { empresa: { id: string; nombre: string } 
   // `overridesIncluida`, que es "sí es mi cargo, pero quiero
   // incluirla/excluirla a mano" en el paso de revisión de funciones
   // claves, después de ver el corte automático.
-  const [excluidasManualmente, setExcluidasManualmente] = useState<Set<number>>(new Set())
-  const [overridesIncluida, setOverridesIncluida] = useState<Record<number, boolean>>({})
+  const [excluidasManualmente] = useState<Set<number>>(new Set())
+  const [overridesIncluida] = useState<Record<number, boolean>>({})
   const [notasDesempeno, setNotasDesempeno] = useState<Record<number, number>>({})
   const [califsComportamiento, setCalifsComportamiento] = useState<Record<string, number>>({})
   const [enviando, setEnviando] = useState(false)
@@ -227,26 +220,26 @@ function EvaluadorWizard({ empresa }: { empresa: { id: string; nombre: string } 
         return
       }
       setPrioridadAuto(auto)
+
+      if (!yaCalificoFunciones) {
+        setErrorIdentidad(
+          `Aún no se ha realizado la priorización de funciones para este cargo. Ve al módulo "Calificación de Funciones" y completa ese paso primero.`
+        )
+        return
+      }
+
       if (dup && !dupComp) {
         // Desempeño ya está, falta comportamientos -> saltar directo.
         setStep(4)
-      } else if (!dup && yaCalificoFunciones) {
-        // Ya había calificado las funciones (frecuencia/consecuencia/
-        // complejidad) en una visita anterior, pero no llegó a
-        // terminar el desempeño — no hace falta recalificarlas de
-        // cero. Se recupera lo que ya calificó y se salta directo a
-        // revisar las funciones claves, ya actualizadas con lo que el
-        // empleado haya calificado mientras tanto (obtenerPrioridadAuto
-        // de arriba trae la versión más reciente).
+      } else {
+        // Funciones claves ya están calificadas, ir directo a desempeño
         const guardadas = await obtenerCalificacionFuncionesGuardada(
           empleadoSel.id,
           rolParaCalificacionFunciones(rol),
           cargoAUsar.id
         )
         setCalifsFunciones(guardadas)
-        setStep(2)
-      } else {
-        setStep(1)
+        setStep(3)
       }
     } catch (e) {
       setErrorIdentidad(e instanceof Error ? e.message : "Error al verificar.")
@@ -255,42 +248,7 @@ function EvaluadorWizard({ empresa }: { empresa: { id: string; nombre: string } 
     }
   }
 
-  function setCalifFuncion(idx: number, campo: "frecuencia" | "consecuencia" | "complejidad", v: number) {
-    setCalifsFunciones((prev) => {
-      const actual = prev[idx] ?? { frecuencia: 0, consecuencia: 0, complejidad: 0 }
-      return { ...prev, [idx]: { ...actual, [campo]: v } }
-    })
-  }
 
-  async function continuarDesdeFunciones() {
-    if (!empleadoSel || !rol) return
-    setEnviando(true)
-    setError(null)
-    try {
-      await guardarCalificacionFunciones({
-        empresaId: empresa.id,
-        empleadoId: empleadoSel.id,
-        cargoId: cargoAUsar.id,
-        cargoNombre: cargoAUsar.nombre,
-        empleadoNombre: empleadoSel.nombre,
-        evaluadorNombre,
-        rol: rolParaCalificacionFunciones(rol),
-        calificaciones: prioridad.map((f) => ({
-          idx: f.idx,
-          funcion: f.descripcion_funcion,
-          frecuencia: f.frecuencia,
-          consecuencia: f.consecuencia,
-          complejidad: f.complejidad,
-          total: f.puntaje_prioridad,
-        })),
-      })
-      setStep(3)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Error al guardar la calificación de funciones.")
-    } finally {
-      setEnviando(false)
-    }
-  }
 
   async function continuarDesdeDesempeno() {
     if (!empleadoSel || !rol) return
@@ -343,18 +301,27 @@ function EvaluadorWizard({ empresa }: { empresa: { id: string; nombre: string } 
 
   const stepLabels = [
     "Identificación",
-    "Calificar funciones",
-    "Funciones claves",
     "Evaluar desempeño",
     "Comportamientos",
     "Resultado",
   ]
 
+  // Map internal steps (0, 3, 4, 5) to display index
+  const getDisplayStep = (internalStep: number) => {
+    if (internalStep === 0) return 0;
+    if (internalStep === 3) return 1;
+    if (internalStep === 4) return 2;
+    if (internalStep === 5) return 3;
+    return -1;
+  };
+
+  const displayStep = getDisplayStep(step);
+
   return (
     <PageShell title="SISDEC" subtitle={`Evaluación 360 · ${empresa.nombre}`} pill="Evaluador">
       <div className="mb-5 flex flex-wrap gap-2">
         {stepLabels.map((l, i) => (
-          <Badge key={l} variant={i === step ? "default" : "outline"} className={i < step ? "opacity-60" : ""}>
+          <Badge key={l} variant={i === displayStep ? "default" : "outline"} className={i < displayStep ? "opacity-60" : ""}>
             {i + 1}. {l}
           </Badge>
         ))}
@@ -468,117 +435,7 @@ function EvaluadorWizard({ empresa }: { empresa: { id: string; nombre: string } 
         </Card>
       )}
 
-      {step === 1 && empleadoSel && (
-        <Card>
-          <CardContent className="space-y-5 pt-6">
-            <p className="text-sm text-muted-foreground">
-              Califica cada función de <strong>{empleadoSel.nombre}</strong> por
-              frecuencia, consecuencia de errores y complejidad.
-            </p>
-            {funcionesQuery.isLoading && <LoadingScreen />}
-            {funciones.map((f, idx) => {
-              const excluida = excluidasManualmente.has(idx)
-              return (
-                <div
-                  key={idx}
-                  className={`space-y-3 rounded-xl border p-4 ${excluida ? "border-border bg-muted/40 opacity-60" : "border-border"}`}
-                >
-                  <div className="text-sm font-medium text-foreground">{idx + 1}. {f}</div>
-                  {!excluida && (
-                    <>
-                      <Campo label="Frecuencia">
-                        <ScalePicker opciones={OPCIONES_FRECUENCIA} value={califsFunciones[idx]?.frecuencia} onChange={(v) => setCalifFuncion(idx, "frecuencia", v)} name={`f-${idx}`} />
-                      </Campo>
-                      <Campo label="Consecuencia de errores">
-                        <ScalePicker opciones={OPCIONES_CONSECUENCIA} value={califsFunciones[idx]?.consecuencia} onChange={(v) => setCalifFuncion(idx, "consecuencia", v)} name={`c-${idx}`} />
-                      </Campo>
-                      <Campo label="Complejidad">
-                        <ScalePicker opciones={OPCIONES_COMPLEJIDAD} value={califsFunciones[idx]?.complejidad} onChange={(v) => setCalifFuncion(idx, "complejidad", v)} name={`x-${idx}`} />
-                      </Campo>
-                    </>
-                  )}
-                  <Button
-                    type="button"
-                    variant={excluida ? "outline" : "ghost"}
-                    size="sm"
-                    onClick={() =>
-                      setExcluidasManualmente((prev) => {
-                        const next = new Set(prev)
-                        if (excluida) next.delete(idx)
-                        else next.add(idx)
-                        return next
-                      })
-                    }
-                  >
-                    {excluida ? (
-                      <>
-                        <Undo2 className="size-3.5" /> Sí es de su cargo, calificarla
-                      </>
-                    ) : (
-                      <>
-                        <Ban className="size-3.5" /> Esta función no es de su cargo
-                      </>
-                    )}
-                  </Button>
-                </div>
-              )
-            })}
-            {error && <p className="text-sm font-medium text-destructive">{error}</p>}
-            <Button onClick={() => setStep(2)} disabled={enviando}>
-              Continuar →
-            </Button>
-          </CardContent>
-        </Card>
-      )}
 
-      {step === 2 && empleadoSel && (
-        <Card>
-          <CardContent className="space-y-4 pt-6">
-            <p className="text-sm text-muted-foreground">
-              Estas son las funciones claves de <strong>{empleadoSel.nombre}</strong>{" "}
-              según tu calificación (combinada con su autoevaluación, cuando ya
-              existe). Si alguna se descartó y creés que debería seguir, o al
-              revés, podés cambiarlo acá antes de continuar.
-            </p>
-            <div className="space-y-2">
-              {prioridad.map((f) => (
-                <div
-                  key={f.idx}
-                  className={`flex items-center justify-between gap-3 rounded-lg border p-3 text-sm ${
-                    f.incluida ? "border-brand-border bg-brand-soft" : "border-border opacity-60"
-                  }`}
-                >
-                  <span>{f.descripcion_funcion}</span>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <Badge variant={f.incluida ? "default" : "outline"}>
-                      {f.puntaje_prioridad.toFixed(0)}
-                    </Badge>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() =>
-                        setOverridesIncluida((prev) => ({ ...prev, [f.idx]: !f.incluida }))
-                      }
-                    >
-                      {f.incluida ? "Quitar de claves" : "Marcar como clave"}
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-            {error && <p className="text-sm font-medium text-destructive">{error}</p>}
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setStep(1)}>
-                ← Atrás
-              </Button>
-              <Button onClick={continuarDesdeFunciones} disabled={enviando}>
-                {enviando ? "Guardando…" : "Continuar →"}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
 
       {step === 3 && empleadoSel && (
         <Card>

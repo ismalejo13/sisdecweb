@@ -4,6 +4,7 @@ import { DashboardPage } from "@/app/admin/dashboard-page"
 import { FormularioPage } from "@/app/empleado/formulario-page"
 import { AutoevaluacionPage } from "@/app/empleado/autoevaluacion-page"
 import { EvaluadorPage } from "@/app/evaluador/evaluador-page"
+import { CalificacionPage } from "@/app/calificacion/calificacion-page"
 import { InformePage } from "@/app/informe/informe-page"
 import { NotFoundPage } from "@/app/not-found-page"
 import { ProtectedRoute } from "@/features/auth/protected-route"
@@ -28,6 +29,7 @@ function App() {
       />
       <Route path="/formulario" element={<FormularioPage />} />
       <Route path="/autoevaluacion" element={<AutoevaluacionPage />} />
+      <Route path="/calificacion" element={<CalificacionPage />} />
       <Route path="/evaluador" element={<EvaluadorPage />} />
       <Route path="/informe" element={<InformePage />} />
       <Route path="*" element={<NotFoundPage />} />
