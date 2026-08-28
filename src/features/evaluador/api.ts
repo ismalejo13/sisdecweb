@@ -115,7 +115,7 @@ export function rolParaCalificacionFunciones(rol: TipoEvaluacion): RolCalificaci
 export async function yaExisteEvaluacion(empleadoId: string, tipo: TipoEvaluacion, cargoId: string | null) {
   let q = supabase
     .from("evaluaciones")
-    .select("id")
+    .select("id, promedio")
     .eq("empleado_id", empleadoId)
     .eq("tipo", tipo)
   
@@ -127,7 +127,7 @@ export async function yaExisteEvaluacion(empleadoId: string, tipo: TipoEvaluacio
 
   const { data, error } = await q.maybeSingle()
   if (error) throw error
-  return !!data
+  return data ? { id: data.id, promedio: data.promedio } : null
 }
 
 export async function yaExisteComportamiento(empleadoId: string, rol: TipoEvaluacion) {

@@ -395,25 +395,11 @@ function InformeContenido({ empleadoId }: { empleadoId: string }) {
 
         <Seccion titulo="3. Comportamientos / competencias">
           {comportamientos.length ? (
-            <div className="space-y-3">
+            <div className="space-y-4">
               <div className="text-sm text-foreground">
-                Promedio comportamientos: <strong>{promComp?.toFixed(1)}</strong>
+                Promedio general de comportamientos: <strong>{promComp?.toFixed(1)}</strong>
               </div>
-              {comportamientos.map((c) => (
-                <div key={c.id} className="avoid-break rounded-xl border border-border p-3 text-sm">
-                  <div className="mb-1 font-medium text-foreground">
-                    {etiquetaTipoEvaluacion(c.rol)} · {c.evaluador_nombre} ·{" "}
-                    {Number(c.promedio ?? 0).toFixed(1)}
-                  </div>
-                  {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-                  {((c as any).comportamiento_detalle ?? []).map((d: any) => (
-                    <div key={d.id} className="flex justify-between border-t border-border pt-1 text-xs text-muted-foreground">
-                      <span>{d.competencias?.nombre}</span>
-                      <span className="font-medium">{d.calificacion}</span>
-                    </div>
-                  ))}
-                </div>
-              ))}
+              <ComparacionComportamientos comportamientos={comportamientos} />
             </div>
           ) : (
             <VacioTexto>Sin evaluación de comportamientos registrada.</VacioTexto>
@@ -598,6 +584,121 @@ function ErrorScreen({ titulo, mensaje }: { titulo: string; mensaje: string }) {
       <TriangleAlert className="size-9 text-warning" strokeWidth={1.5} />
       <h1 className="font-heading text-xl text-foreground">{titulo}</h1>
       <p className="max-w-sm text-sm text-muted-foreground">{mensaje}</p>
+    </div>
+  )
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function ComparacionComportamientos({ comportamientos }: { comportamientos: any[] }) {
+  const conDetalle = comportamientos.filter((c) => (c.comportamiento_detalle ?? []).length > 0)
+  if (!conDetalle.length) {
+    return <VacioTexto>Todavía no hay competencias calificadas para comparar.</VacioTexto>
+  }
+
+  // Orden de columnas: jefe, luego colaboradores.
+  const columnas = [...conDetalle].sort((a, b) => {
+    const rango = (t: string) => (t === "jefe" ? 1 : 2)
+    return rango(a.rol) - rango(b.rol)
+  })
+
+  // Competencias en el orden en que aparecen
+  const competenciasNombres: string[] = []
+  for (const c of columnas) {
+    for (const d of c.comportamiento_detalle ?? []) {
+      const nombre = d.competencias?.nombre
+      if (nombre && !competenciasNombres.includes(nombre)) {
+        competenciasNombres.push(nombre)
+      }
+    }
+  }
+
+  const filas = competenciasNombres.map((desc) => {
+    const puntajes = columnas.map((c) => {
+      const d = (c.comportamiento_detalle ?? []).find(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (x: any) => x.competencias?.nombre === desc
+      )
+      return { calificacion: d?.calificacion ?? null }
+    })
+    const califsPresentes = puntajes.map((p) => p.calificacion).filter((v): v is number => v !== null)
+    const divergen =
+      califsPresentes.length > 1 && Math.max(...califsPresentes) - Math.min(...califsPresentes) >= 4
+    return { desc, puntajes, divergen }
+  })
+  const hayDivergencia = filas.some((f) => f.divergen)
+
+  return (
+    <div className="rounded-xl border border-border">
+      <div className="divide-y divide-border sm:hidden print:hidden">
+        {filas.map(({ desc, puntajes, divergen }) => (
+          <div key={desc} className="avoid-break p-3">
+            <div className="mb-2 text-sm text-foreground">{desc}</div>
+            <div className="flex flex-wrap gap-2">
+              {puntajes.map((p, j) => (
+                <div
+                  key={j}
+                  className="flex min-w-[92px] flex-1 flex-col items-start justify-between rounded-lg bg-muted/40 px-2.5 py-1.5"
+                >
+                  <span className="whitespace-nowrap text-xs text-muted-foreground">
+                    {etiquetaTipoEvaluacion(columnas[j].rol)}
+                  </span>
+                  <span className="truncate text-[10px] text-muted-foreground max-w-[80px]" title={columnas[j].evaluador_nombre}>
+                    {columnas[j].evaluador_nombre}
+                  </span>
+                  {p.calificacion !== null ? (
+                    <span className={`text-sm font-semibold mt-1 ${divergen ? "text-warning" : "text-foreground"}`}>
+                      {p.calificacion}
+                    </span>
+                  ) : (
+                    <span className="text-xs text-muted-foreground mt-1">—</span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="hidden overflow-x-auto sm:block print:block">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-border bg-muted/40">
+              <th className="p-2.5 text-left font-medium text-muted-foreground">Competencia</th>
+              {columnas.map((c) => (
+                <th key={c.id} className="min-w-[110px] p-2.5 text-center font-medium text-muted-foreground">
+                  <div>{etiquetaTipoEvaluacion(c.rol)}</div>
+                  <div className="text-xs font-normal opacity-70">{c.evaluador_nombre}</div>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {filas.map(({ desc, puntajes, divergen }, i) => (
+              <tr key={desc} className={i > 0 ? "border-t border-border" : undefined}>
+                <td className="p-2.5 text-foreground">{desc}</td>
+                {puntajes.map((p, j) => (
+                  <td key={j} className="p-2.5 text-center">
+                    {p.calificacion !== null ? (
+                      <span className={`font-semibold ${divergen ? "text-warning" : "text-foreground"}`}>
+                        {p.calificacion}
+                      </span>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">—</span>
+                    )}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {hayDivergencia && (
+        <p className="border-t border-border bg-muted/20 p-2.5 text-xs text-muted-foreground">
+          En <span className="font-semibold text-warning">amarillo</span>: competencias donde la
+          calificación difiere en 4 puntos o más entre evaluadores.
+        </p>
+      )}
     </div>
   )
 }
