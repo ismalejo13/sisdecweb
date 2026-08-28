@@ -299,6 +299,7 @@ function Wizard({ empleado, cargo, dup, dupComp }: { empleado: any, cargo: { id:
       setResultado((prev) => prev ? { ...prev, comportamiento: promedio } : null)
       setStep(4)
     } catch (e) {
+      console.error("Error completo al guardar comportamientos:", e)
       setError(e instanceof Error ? e.message : "Error al guardar las competencias.")
     } finally {
       setEnviando(false)

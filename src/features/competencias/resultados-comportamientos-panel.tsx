@@ -14,6 +14,7 @@ export function ResultadosComportamientosPanel({ empresaId }: { empresaId: strin
   // Agrupar por empleado
   const porEmpleado = new Map<string, {
     empleado_nombre: string
+    cargo_nombre: string
     evaluaciones: { evaluador_nombre: string; rol: string; promedio: number | null }[]
     promedioTotal: number
   }>()
@@ -21,8 +22,11 @@ export function ResultadosComportamientosPanel({ empresaId }: { empresaId: strin
   for (const row of data) {
     if (!row.empleado_id) continue
     if (!porEmpleado.has(row.empleado_id)) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const cargo = (row as any).empleados?.cargos?.nombre || "Sin cargo"
       porEmpleado.set(row.empleado_id, {
         empleado_nombre: row.empleado_nombre,
+        cargo_nombre: cargo,
         evaluaciones: [],
         promedioTotal: 0
       })
@@ -58,7 +62,10 @@ export function ResultadosComportamientosPanel({ empresaId }: { empresaId: strin
               {lista.map((emp, idx) => (
                 <TableRow key={idx}>
                   <TableCell className="text-center text-xs text-muted-foreground">{idx + 1}</TableCell>
-                  <TableCell className="font-medium whitespace-nowrap">{emp.empleado_nombre}</TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    <div className="font-medium">{emp.empleado_nombre}</div>
+                    <div className="text-xs text-muted-foreground">{emp.cargo_nombre}</div>
+                  </TableCell>
                   <TableCell>
                     <div className="flex flex-wrap gap-1.5">
                       {emp.evaluaciones.map((ev, j) => (

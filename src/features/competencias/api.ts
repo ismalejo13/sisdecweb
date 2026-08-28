@@ -109,7 +109,7 @@ export function useResultadosComportamientos(empresaId: string | null) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("evaluacion_comportamientos")
-        .select("empleado_id, empleado_nombre, evaluador_nombre, rol, promedio")
+        .select("empleado_id, empleado_nombre, evaluador_nombre, rol, promedio, empleados(cargos(nombre))")
         .eq("empresa_id", empresaId as string)
       if (error) throw error
       return data
