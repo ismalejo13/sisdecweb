@@ -229,7 +229,7 @@ function EvaluadorWizard({ empresa }: { empresa: { id: string; nombre: string } 
 
       if (dup && !dupComp) {
         // Desempeño ya está, falta comportamientos -> saltar directo.
-        setResultado({ desempeno: dup.promedio, comportamiento: null })
+        setResultado({ desempeno: dup.promedio ?? 0, comportamiento: null })
         setStep(4)
       } else {
         // Funciones claves ya están calificadas por el jefe, ir directo a desempeño
