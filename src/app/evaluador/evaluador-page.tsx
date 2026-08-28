@@ -211,7 +211,7 @@ function EvaluadorWizard({ empresa }: { empresa: { id: string; nombre: string } 
         yaExisteEvaluacion(empleadoSel.id, rol, cargoAUsar.id),
         yaExisteComportamiento(empleadoSel.id, rol),
         obtenerPrioridadAuto(empleadoSel.id, cargoAUsar.id),
-        yaExisteCalificacionFunciones(empleadoSel.id, rolParaCalificacionFunciones(rol), cargoAUsar.id),
+        yaExisteCalificacionFunciones(empleadoSel.id, "jefe", cargoAUsar.id),
       ])
       if (dup && dupComp) {
         setErrorIdentidad(
@@ -232,10 +232,10 @@ function EvaluadorWizard({ empresa }: { empresa: { id: string; nombre: string } 
         // Desempeño ya está, falta comportamientos -> saltar directo.
         setStep(4)
       } else {
-        // Funciones claves ya están calificadas, ir directo a desempeño
+        // Funciones claves ya están calificadas por el jefe, ir directo a desempeño
         const guardadas = await obtenerCalificacionFuncionesGuardada(
           empleadoSel.id,
-          rolParaCalificacionFunciones(rol),
+          "jefe",
           cargoAUsar.id
         )
         setCalifsFunciones(guardadas)

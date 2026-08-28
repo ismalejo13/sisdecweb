@@ -39,10 +39,6 @@ import {
 
 const ROLES: { v: TipoEvaluacion; label: string }[] = [
   { v: "jefe", label: "Jefe directo" },
-  { v: "colaborador1", label: "Colaborador 1" },
-  { v: "colaborador2", label: "Colaborador 2" },
-  { v: "colaborador3", label: "Colaborador 3" },
-  { v: "colaborador4", label: "Colaborador 4" },
 ]
 
 function useEmpresaPorToken(token: string | null) {
