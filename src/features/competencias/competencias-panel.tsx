@@ -152,8 +152,10 @@ export function CompetenciasPanel({ empresaId }: { empresaId: string }) {
                   setAreaElegida("")
                 }}
               >
-                <SelectTrigger className="w-[220px]">
-                  <SelectValue placeholder="Alcance" />
+                <SelectTrigger className="w-full sm:w-[220px]">
+                  <SelectValue placeholder="Alcance">
+                    {tipoAlcance === "general" ? "General (todos los cargos)" : tipoAlcance === "cargo" ? "Un cargo específico" : "Un área"}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="general">General (todos los cargos)</SelectItem>
@@ -163,7 +165,7 @@ export function CompetenciasPanel({ empresaId }: { empresaId: string }) {
               </Select>
               {tipoAlcance === "cargo" && (
                 <Select value={cargoElegido} onValueChange={(v) => setCargoElegido(v ?? "")}>
-                  <SelectTrigger className="w-[220px]">
+                  <SelectTrigger className="w-full sm:w-[220px]">
                     <SelectValue placeholder="Elegir cargo">
                       {cargoElegido ? (cargos.find((c) => c.id === cargoElegido)?.nombre ?? cargoElegido) : undefined}
                     </SelectValue>
@@ -179,7 +181,7 @@ export function CompetenciasPanel({ empresaId }: { empresaId: string }) {
               )}
               {tipoAlcance === "area" && (
                 <Select value={areaElegida} onValueChange={(v) => setAreaElegida(v ?? "")}>
-                  <SelectTrigger className="w-[220px]">
+                  <SelectTrigger className="w-full sm:w-[220px]">
                     <SelectValue placeholder="Elegir área" />
                   </SelectTrigger>
                   <SelectContent>

@@ -96,7 +96,7 @@ export function DashboardPage() {
             contenerlo). Con wrap, el botón simplemente baja a su propia
             línea en pantallas chicas. */}
         <div className="mb-4 flex flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center">
-          <TabsList className="w-full justify-start overflow-x-auto sm:w-auto [&::-webkit-scrollbar]:hidden">
+          <TabsList className="w-full justify-start gap-1 overflow-x-auto sm:w-auto [&::-webkit-scrollbar]:hidden">
             <TabsTrigger value="empresas" className="shrink-0">
               <Building2 className="size-4" /> Gestionar Empresas
             </TabsTrigger>
@@ -358,9 +358,7 @@ function CompetenciasTab({
   empresaId: string | null
   onEmpresaIdChange: (id: string) => void
 }) {
-  useEffect(() => {
-    if (!empresaId && empresas.length) onEmpresaIdChange(empresas[0].id)
-  }, [empresas, empresaId, onEmpresaIdChange])
+  // No auto-select — que el admin elija manualmente la empresa
 
   if (!empresas.length) {
     return (
