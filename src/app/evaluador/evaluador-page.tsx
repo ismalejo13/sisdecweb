@@ -31,7 +31,6 @@ import {
   guardarEvaluacionDesempeno,
   guardarComportamientos,
   calcularPrioridadCombinada,
-  rolParaCalificacionFunciones,
   yaExisteCalificacionFunciones,
   obtenerCalificacionFuncionesGuardada,
 } from "@/features/evaluador/api"
