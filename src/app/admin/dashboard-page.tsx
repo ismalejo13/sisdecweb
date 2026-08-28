@@ -27,7 +27,6 @@ import { Organigrama } from "@/features/empleados/organigrama"
 import { VincularJefePanel } from "@/features/empleados/vincular-jefe-panel"
 import { CompetenciasPanel } from "@/features/competencias/competencias-panel"
 import { ResultadosComportamientosPanel } from "@/features/competencias/resultados-comportamientos-panel"
-import { CargosFuncionesPanel } from "@/features/cargos/cargos-funciones-panel"
 import { PromocionesPanel } from "@/features/promociones/promociones-panel"
 import { AsistentePanel } from "@/features/asistente/asistente-panel"
 import { exportarExcel } from "@/lib/export"
@@ -105,7 +104,7 @@ export function DashboardPage() {
               <ClipboardList className="size-4" /> Ver Evaluaciones
             </TabsTrigger>
             <TabsTrigger value="competencias" className="shrink-0">
-              <Puzzle className="size-4" /> Configurar Competencias
+              <Puzzle className="size-4" /> Configurar Comportamientos
             </TabsTrigger>
             <TabsTrigger value="promociones" className="shrink-0">
               <TrendingUp className="size-4" /> Aprobar Promociones
@@ -395,7 +394,6 @@ function CompetenciasTab({
         </Select>
       </div>
       {empresaId && <CompetenciasPanel empresaId={empresaId} />}
-      {empresaId && <CargosFuncionesPanel empresaId={empresaId} />}
       {empresaId && <ResultadosComportamientosPanel empresaId={empresaId} />}
     </div>
   )

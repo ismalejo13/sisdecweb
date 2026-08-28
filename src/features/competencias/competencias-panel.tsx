@@ -90,13 +90,13 @@ export function CompetenciasPanel({ empresaId }: { empresaId: string }) {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
-          <Puzzle className="size-4 text-muted-foreground" /> Competencias / comportamientos evaluados
+          <Puzzle className="size-4 text-muted-foreground" /> Comportamientos evaluados
         </CardTitle>
         <p className="text-sm text-muted-foreground">
-          Las generales aplican a todos los cargos. También podés crear
-          competencias específicas para un cargo puntual o para un área —
-          se suman a las generales cuando se evalúa a alguien de ese
-          cargo o área. Jefes y colaboradores las califican del 2 al 10.
+          Los generales aplican a todos los cargos. También podés crear
+          comportamientos específicos para un cargo puntual o para un área —
+          se suman a los generales cuando se evalúa a alguien de ese
+          cargo o área. Jefes, colaboradores y el propio empleado los califican del 2 al 10.
         </p>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -126,7 +126,7 @@ export function CompetenciasPanel({ empresaId }: { empresaId: string }) {
               className="max-sm:size-10"
               onClick={() =>
                 eliminar.mutate(c.id, {
-                  onSuccess: () => toast.success("Eliminada"),
+                  onSuccess: () => toast.success("Eliminado"),
                   onError: (e) => toast.error(e instanceof Error ? e.message : "Error"),
                 })
               }
@@ -137,20 +137,72 @@ export function CompetenciasPanel({ empresaId }: { empresaId: string }) {
         ))}
         {!competencias.data?.length && (
           <p className="text-sm text-muted-foreground">
-            Aún no hay competencias configuradas.
+            Aún no hay comportamientos configurados.
           </p>
         )}
-        <div className="space-y-2 rounded-lg border border-dashed border-border p-3">
+        <div className="space-y-3 rounded-lg border border-dashed border-border p-3">
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium text-foreground">¿A quién aplica este comportamiento?</label>
+            <div className="flex flex-wrap items-center gap-2">
+              <Select
+                value={tipoAlcance}
+                onValueChange={(v) => {
+                  setTipoAlcance((v as TipoAlcance) ?? "general")
+                  setCargoElegido("")
+                  setAreaElegida("")
+                }}
+              >
+                <SelectTrigger className="w-[220px]">
+                  <SelectValue placeholder="Alcance" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="general">General (todos los cargos)</SelectItem>
+                  <SelectItem value="cargo">Un cargo específico</SelectItem>
+                  <SelectItem value="area">Un área</SelectItem>
+                </SelectContent>
+              </Select>
+              {tipoAlcance === "cargo" && (
+                <Select value={cargoElegido} onValueChange={(v) => setCargoElegido(v ?? "")}>
+                  <SelectTrigger className="w-[220px]">
+                    <SelectValue placeholder="Elegir cargo">
+                      {cargoElegido ? (cargos.find((c) => c.id === cargoElegido)?.nombre ?? cargoElegido) : undefined}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {cargos.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.nombre}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+              {tipoAlcance === "area" && (
+                <Select value={areaElegida} onValueChange={(v) => setAreaElegida(v ?? "")}>
+                  <SelectTrigger className="w-[220px]">
+                    <SelectValue placeholder="Elegir área" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {areas.map((a) => (
+                      <SelectItem key={a} value={a}>
+                        {a}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+          </div>
           <Input
-            id="nueva-competencia-nombre"
+            id="nuevo-comportamiento-nombre"
             name="nombre"
-            aria-label="Nombre de la competencia"
-            placeholder="Nombre de la competencia (ej: Trabajo en equipo)"
+            aria-label="Nombre del comportamiento"
+            placeholder="Nombre del comportamiento (ej: Trabajo en equipo)"
             value={nombre}
             onChange={(e) => setNombre(e.target.value)}
           />
           <Textarea
-            id="nueva-competencia-descripcion"
+            id="nuevo-comportamiento-descripcion"
             name="descripcion"
             aria-label="Descripción para quien evalúa"
             placeholder="Descripción para quien evalúa (opcional)"
@@ -158,55 +210,8 @@ export function CompetenciasPanel({ empresaId }: { empresaId: string }) {
             value={descripcion}
             onChange={(e) => setDescripcion(e.target.value)}
           />
-          <div className="flex flex-wrap items-center gap-2">
-            <Select
-              value={tipoAlcance}
-              onValueChange={(v) => {
-                setTipoAlcance((v as TipoAlcance) ?? "general")
-                setCargoElegido("")
-                setAreaElegida("")
-              }}
-            >
-              <SelectTrigger className="w-[220px]">
-                <SelectValue placeholder="Alcance" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="general">General (todos los cargos)</SelectItem>
-                <SelectItem value="cargo">Un cargo específico</SelectItem>
-                <SelectItem value="area">Un área</SelectItem>
-              </SelectContent>
-            </Select>
-            {tipoAlcance === "cargo" && (
-              <Select value={cargoElegido} onValueChange={(v) => setCargoElegido(v ?? "")}>
-                <SelectTrigger className="w-[220px]">
-                  <SelectValue placeholder="Elegir cargo" />
-                </SelectTrigger>
-                <SelectContent>
-                  {cargos.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.nombre}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-            {tipoAlcance === "area" && (
-              <Select value={areaElegida} onValueChange={(v) => setAreaElegida(v ?? "")}>
-                <SelectTrigger className="w-[220px]">
-                  <SelectValue placeholder="Elegir área" />
-                </SelectTrigger>
-                <SelectContent>
-                  {areas.map((a) => (
-                    <SelectItem key={a} value={a}>
-                      {a}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-          </div>
           <Button size="sm" onClick={agregar} disabled={guardar.isPending || !nombre.trim()}>
-            <Plus className="size-4" /> Agregar competencia
+            <Plus className="size-4" /> Agregar comportamiento
           </Button>
         </div>
       </CardContent>
