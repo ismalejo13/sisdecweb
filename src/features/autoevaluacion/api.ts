@@ -97,6 +97,23 @@ export function useAutoevaluacionExistente(empleadoId: string | null, cargoId: s
   })
 }
 
+export function useAutoevaluacionComportamientosExistente(empleadoId: string | null) {
+  return useQuery({
+    queryKey: ["autoevaluacion-comportamientos-existente", empleadoId],
+    enabled: !!empleadoId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("evaluacion_comportamientos")
+        .select("id, promedio")
+        .eq("empleado_id", empleadoId as string)
+        .eq("rol", "auto")
+        .maybeSingle()
+      if (error) throw error
+      return data
+    },
+  })
+}
+
 export type FuncionCalificada = {
   idx: number
   descripcion_funcion: string

@@ -18,13 +18,15 @@ import { useFuncionesDeCargo } from "@/features/cargos/api"
 import {
   useEmpleado,
   useAutoevaluacionExistente,
+  useAutoevaluacionComportamientosExistente,
   useJefeYaCalificoFunciones,
   useCalificacionJefe,
   calcularPrioridad,
   guardarAutoevaluacion,
   type FuncionCalificada,
 } from "@/features/autoevaluacion/api"
-import { calcularPrioridadCombinada } from "@/features/evaluador/api"
+import { calcularPrioridadCombinada, guardarComportamientos } from "@/features/evaluador/api"
+import { useCompetenciasAplicables } from "@/features/competencias/api"
 import { usePromocionActivaDeEmpleado } from "@/features/promociones/api"
 import { useEmpleadoCargosAdicionales } from "@/features/empleados/api"
 import {
@@ -67,6 +69,7 @@ export function AutoevaluacionPage() {
   }, [cargoEvaluadoId, empleado, promocionQuery.data, cargosAdicionalesQuery.data])
 
   const existenteQuery = useAutoevaluacionExistente(empleadoId, cargoAUsar.id)
+  const comportamientosQuery = useAutoevaluacionComportamientosExistente(empleadoId)
   const jefeCalificoQuery = useJefeYaCalificoFunciones(empleadoId, cargoAUsar.id)
 
   if (!empresaToken || !empleadoId) {
@@ -128,10 +131,10 @@ export function AutoevaluacionPage() {
     )
   }
 
-  if (existenteQuery.isLoading || jefeCalificoQuery.isLoading) {
+  if (existenteQuery.isLoading || jefeCalificoQuery.isLoading || comportamientosQuery.isLoading) {
     return <LoadingScreen />
   }
-  if (existenteQuery.data) {
+  if (existenteQuery.data && comportamientosQuery.data) {
     return (
       <PageShell title="SISDEC" subtitle="Autoevaluación" pill="Empleado">
         <Card>
@@ -167,27 +170,34 @@ export function AutoevaluacionPage() {
     )
   }
 
-  return <Wizard empleado={empleado} cargo={cargoAUsar} />
+  return <Wizard empleado={empleado} cargo={cargoAUsar} dup={existenteQuery.data} dupComp={comportamientosQuery.data} />
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function Wizard({ empleado, cargo }: { empleado: any, cargo: { id: string | null, nombre: string | null, cargoKey: string | null } }) {
+function Wizard({ empleado, cargo, dup, dupComp }: { empleado: any, cargo: { id: string | null, nombre: string | null, cargoKey: string | null }, dup: any, dupComp: any }) {
   const funcionesQuery = useFuncionesDeCargo(cargo.id, cargo.cargoKey)
   const calificacionJefeQuery = useCalificacionJefe(empleado.id, cargo.id)
 
-  const [step, setStep] = useState(0)
+  const competenciasQuery = useCompetenciasAplicables(empleado.empresa_id, cargo.id, empleado.cargos?.departamento)
+
+  const [step, setStep] = useState(() => {
+    if (dup && !dupComp) return 3
+    return 0
+  })
   const [califs, setCalifs] = useState<
     Record<number, { frecuencia: number; consecuencia: number; complejidad: number }>
   >({})
   const [notas, setNotas] = useState<Record<number, number>>({})
+  const [notasComp, setNotasComp] = useState<Record<string, number>>({})
   const [overridesIncluida, setOverridesIncluida] = useState<Record<number, boolean>>({})
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [resultado, setResultado] = useState<{ promedio: number; nivel: string } | null>(
-    null
+  const [resultado, setResultado] = useState<{ desempeno: number; comportamiento: number | null; nivel: string } | null>(
+    dup ? { desempeno: dup.promedio, comportamiento: dupComp?.promedio ?? null, nivel: dup.promedio >= 8 ? "Aprobado" : "Reprobado" } : null
   )
 
   const funciones = useMemo(() => funcionesQuery.data ?? [], [funcionesQuery.data])
+  const competencias = useMemo(() => competenciasQuery.data ?? [], [competenciasQuery.data])
   const calificacionJefe = useMemo(() => calificacionJefeQuery.data ?? [], [calificacionJefeQuery.data])
   // La propia mirada del empleado (frecuencia/consecuencia/complejidad
   // que él mismo respondió) — esto, sin combinar con nada, es lo que
@@ -238,7 +248,7 @@ function Wizard({ empleado, cargo }: { empleado: any, cargo: { id: string | null
     })
   }
 
-  const stepLabels = ["Autocalificación de funciones", "Funciones claves", "Autoevaluación", "Resultado"]
+  const stepLabels = ["Autocalificación", "Funciones claves", "Autoevaluación", "Comportamientos", "Resultado"]
 
   async function enviar() {
     setEnviando(true)
@@ -261,22 +271,35 @@ function Wizard({ empleado, cargo }: { empleado: any, cargo: { id: string | null
         empleadoId: empleado.id,
         cargoId: cargo?.id ?? null,
         nombreEmpleado: empleado.nombre,
-        // Antes acá quedaba el nombre del JEFE (`jefe_inmediato_texto`),
-        // que casi siempre está lleno (campo obligatorio del formulario)
-        // — el fallback "Autoevaluación" nunca llegaba a usarse en la
-        // práctica. El informe muestra "Evaluador: {nombre_evaluador}"
-        // sin distinguir por tipo, así que terminaba diciendo, por
-        // ejemplo, "Evaluador: Mariana Vélez Castro" debajo de la propia
-        // autoevaluación de Diego — con la persona equivocada. En una
-        // autoevaluación el "evaluador" es el propio empleado.
         nombreEvaluador: "Autoevaluación",
         funciones: funcionesParaGuardar,
         calificaciones: notas,
       })
-      setResultado({ promedio: r.promedio, nivel: r.nivel })
+      setResultado({ desempeno: r.promedio, comportamiento: null, nivel: r.nivel })
       setStep(3)
     } catch (e) {
       setError(e instanceof Error ? e.message : "Error al guardar la autoevaluación.")
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  async function enviarComportamientos() {
+    setEnviando(true)
+    setError(null)
+    try {
+      const { promedio } = await guardarComportamientos({
+        empresaId: empleado.empresa_id,
+        empleadoId: empleado.id,
+        empleadoNombre: empleado.nombre,
+        evaluadorNombre: "Autoevaluación",
+        rol: "auto",
+        calificaciones: Object.entries(notasComp).map(([id, valor]) => ({ competenciaId: id, valor })),
+      })
+      setResultado((prev) => prev ? { ...prev, comportamiento: promedio } : null)
+      setStep(4)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Error al guardar las competencias.")
     } finally {
       setEnviando(false)
     }
@@ -423,6 +446,47 @@ function Wizard({ empleado, cargo }: { empleado: any, cargo: { id: string | null
                   enviando || incluidas.some((f) => !notas[f.idx])
                 }
               >
+                {enviando ? "Guardando…" : "Continuar a Comportamientos →"}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {step === 3 && (
+        <Card>
+          <CardContent className="space-y-5 pt-6">
+            <p className="text-sm text-muted-foreground">
+              Autoevalúa tus comportamientos (competencias) del 2 al 10.
+            </p>
+            {competencias.length === 0 ? (
+              <div className="rounded-xl border border-border p-8 text-center text-sm text-muted-foreground">
+                No hay competencias configuradas para este cargo.
+              </div>
+            ) : (
+              competencias.map((comp, i) => (
+                <div key={comp.id} className="space-y-3 rounded-xl border border-border p-4">
+                  <div className="text-sm font-medium text-foreground">
+                    {i + 1}. {comp.nombre}
+                  </div>
+                  {comp.descripcion && (
+                    <p className="text-xs text-muted-foreground">{comp.descripcion}</p>
+                  )}
+                  <ScalePicker
+                    opciones={ESCALA_DESEMPENO}
+                    value={notasComp[comp.id]}
+                    onChange={(v) => setNotasComp((prev) => ({ ...prev, [comp.id]: v }))}
+                    name={`comp-${comp.id}`}
+                  />
+                </div>
+              ))
+            )}
+            {error && <p className="text-sm font-medium text-destructive">{error}</p>}
+            <div className="flex gap-2">
+              <Button
+                onClick={enviarComportamientos}
+                disabled={enviando || (competencias.length > 0 && competencias.some((c) => !notasComp[c.id]))}
+              >
                 {enviando ? "Guardando…" : "Finalizar autoevaluación"}
               </Button>
             </div>
@@ -430,19 +494,32 @@ function Wizard({ empleado, cargo }: { empleado: any, cargo: { id: string | null
         </Card>
       )}
 
-      {step === 3 && resultado && (
+      {step === 4 && resultado && (
         <Card>
-          <CardContent className="flex flex-col items-center gap-3 py-14 text-center">
+          <CardContent className="flex flex-col items-center gap-4 py-14 text-center">
             <CircleCheck className="size-9 text-success" strokeWidth={1.5} />
             <h2 className="font-heading text-xl">Autoevaluación registrada</h2>
-            <div className="text-3xl font-bold text-foreground">
-              {resultado.promedio.toFixed(1)}
+            <div className="flex gap-6 justify-center w-full">
+              <div>
+                <div className="text-sm font-medium text-muted-foreground uppercase tracking-wider mb-1">Desempeño</div>
+                <div className="text-3xl font-bold text-foreground">
+                  {resultado.desempeno.toFixed(1)}
+                </div>
+              </div>
+              {resultado.comportamiento !== null && (
+                <div>
+                  <div className="text-sm font-medium text-muted-foreground uppercase tracking-wider mb-1">Comportamiento</div>
+                  <div className="text-3xl font-bold text-foreground">
+                    {resultado.comportamiento.toFixed(1)}
+                  </div>
+                </div>
+              )}
             </div>
             {/* Sin badge de Aprobado/Reprobado acá: una autoevaluación es
                 la propia mirada del empleado sobre su desempeño, no un
                 veredicto — ese juicio (aprobado/reprobado) tiene sentido
                 recién con la evaluación del jefe/colaboradores, no antes. */}
-            <p className="max-w-sm text-sm text-muted-foreground">
+            <p className="max-w-sm text-sm text-muted-foreground mt-2">
               Gracias por completar tu autoevaluación. Tu jefe directo y tus
               colaboradores recibirán un link para evaluarte también.
             </p>

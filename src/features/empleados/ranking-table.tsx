@@ -213,6 +213,12 @@ function TarjetaEmpleado({
           <DropdownMenuLinkItem href={informeHref} target="_blank">
             <BarChart3 className="size-3.5" /> Ver informe
           </DropdownMenuLinkItem>
+          <DropdownMenuItem onClick={() => {
+            const url = `${window.location.origin}/autoevaluacion?e=${encodeURIComponent(empresaToken)}&empleado=${emp.id}`
+            navigator.clipboard.writeText(url)
+          }}>
+            <ClipboardList className="size-3.5" /> Copiar link autoevaluación
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={() => onVerJerarquia?.(emp.id)}>
             <Network className="size-3.5" /> Ver en organigrama
           </DropdownMenuItem>
@@ -349,6 +355,12 @@ function FilaEmpleado({
             <DropdownMenuLinkItem href={informeHref} target="_blank">
               <BarChart3 className="size-3.5" /> Ver informe
             </DropdownMenuLinkItem>
+            <DropdownMenuItem onClick={() => {
+              const url = `${window.location.origin}/autoevaluacion?e=${encodeURIComponent(empresaToken)}&empleado=${emp.id}`
+              navigator.clipboard.writeText(url)
+            }}>
+              <ClipboardList className="size-3.5" /> Copiar link autoevaluación
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={() => onVerJerarquia?.(emp.id)}>
               <Network className="size-3.5" /> Ver en organigrama
             </DropdownMenuItem>

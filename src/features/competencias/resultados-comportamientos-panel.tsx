@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { etiquetaTipoEvaluacion } from "@/lib/scoring"
 import { Badge } from "@/components/ui/badge"
-import { TipoEvaluacion } from "@/types/database"
+import type { TipoEvaluacion } from "@/types/database"
 
 export function ResultadosComportamientosPanel({ empresaId }: { empresaId: string }) {
   const { data, isLoading } = useResultadosComportamientos(empresaId)
