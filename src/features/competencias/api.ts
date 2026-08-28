@@ -100,3 +100,19 @@ export function useEliminarCompetencia(empresaId: string | null) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["competencias", empresaId] }),
   })
 }
+
+/** Obtiene todas las evaluaciones de comportamiento de una empresa para mostrarlas en el dashboard. */
+export function useResultadosComportamientos(empresaId: string | null) {
+  return useQuery({
+    queryKey: ["resultados-comportamientos", empresaId],
+    enabled: !!empresaId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("evaluacion_comportamientos")
+        .select("empleado_id, empleado_nombre, evaluador_nombre, rol, promedio")
+        .eq("empresa_id", empresaId as string)
+      if (error) throw error
+      return data
+    },
+  })
+}

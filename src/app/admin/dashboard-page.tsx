@@ -26,6 +26,7 @@ import { RankingTable } from "@/features/empleados/ranking-table"
 import { Organigrama } from "@/features/empleados/organigrama"
 import { VincularJefePanel } from "@/features/empleados/vincular-jefe-panel"
 import { CompetenciasPanel } from "@/features/competencias/competencias-panel"
+import { ResultadosComportamientosPanel } from "@/features/competencias/resultados-comportamientos-panel"
 import { CargosFuncionesPanel } from "@/features/cargos/cargos-funciones-panel"
 import { PromocionesPanel } from "@/features/promociones/promociones-panel"
 import { AsistentePanel } from "@/features/asistente/asistente-panel"
@@ -395,6 +396,7 @@ function CompetenciasTab({
       </div>
       {empresaId && <CompetenciasPanel empresaId={empresaId} />}
       {empresaId && <CargosFuncionesPanel empresaId={empresaId} />}
+      {empresaId && <ResultadosComportamientosPanel empresaId={empresaId} />}
     </div>
   )
 }
