@@ -289,7 +289,12 @@ function InformeContenido({ empleadoId }: { empleadoId: string }) {
           variant="outline"
           size="sm"
           className="no-print"
-          onClick={() => descargarInformePDF()}
+          onClick={() => {
+            const tituloOriginal = document.title
+            document.title = `Informe - ${empleado.nombre}${cargoNombre ? ` - ${cargoNombre}` : ""}`
+            window.print()
+            document.title = tituloOriginal
+          }}
         >
           <Printer className="size-4" /> Imprimir / PDF
         </Button>
