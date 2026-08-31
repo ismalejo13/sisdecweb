@@ -373,16 +373,6 @@ function InformeContenido({ empleadoId }: { empleadoId: string }) {
         </Seccion>
 
         <Seccion titulo="2. Comparación por función">
-          <p className="mb-3 text-sm text-muted-foreground">
-            La misma función puede pesar distinto para cada persona: el
-            empleado la marca como prioritaria en su autoevaluación, pero
-            su jefe o un colaborador puede no haberla considerado así (y
-            por eso no la calificó — el sistema promedia la prioridad de
-            ambos, pero cada quien sigue calificando desempeño solo en lo
-            que a ÉL le tocó calificar). Esta tabla junta a todos en una
-            sola vista para que esas diferencias salten a la vista, en
-            vez de quedar repartidas en evaluaciones separadas.
-          </p>
           <ComparacionFunciones evaluaciones={evaluaciones} />
           {calificacionFunciones.length > 0 && (
             <p className="mt-3 text-xs text-muted-foreground">

@@ -227,6 +227,13 @@ function EvaluadorWizard({ empresa }: { empresa: { id: string; nombre: string } 
         return
       }
 
+      if (auto.length === 0) {
+        setErrorIdentidad(
+          `El empleado aún no ha realizado su Autoevaluación. Debes esperar a que la complete para poder evaluar las funciones combinadas definitivas.`
+        )
+        return
+      }
+
       if (dup && !dupComp) {
         // Desempeño ya está, falta comportamientos -> saltar directo.
         setResultado({ desempeno: dup.promedio ?? 0, comportamiento: null })
