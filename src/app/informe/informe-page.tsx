@@ -405,6 +405,11 @@ function InformeContenido({ empleadoId }: { empleadoId: string }) {
             <VacioTexto>Sin evaluación de comportamientos registrada.</VacioTexto>
           )}
         </Seccion>
+
+        {/* ── Resumen Final ────────────────────────────────────── */}
+        <div style={{ breakBefore: "page" }}>
+          <ResumenFinal evaluaciones={evaluaciones} comportamientos={comportamientos} />
+        </div>
       </div>
     </PageShell>
   )
@@ -699,6 +704,252 @@ function ComparacionComportamientos({ comportamientos }: { comportamientos: any[
           calificación difiere en 4 puntos o más entre evaluadores.
         </p>
       )}
+    </div>
+  )
+}
+
+// ─── Resumen Final ──────────────────────────────────────────────────
+// Tablas de cierre que consolidan los puntajes de cada función/servicio
+// y cada comportamiento/competencia por tipo de evaluador, con un
+// promedio final /10 calculado con la misma lógica de "baldes" que
+// usa calcularPromedioConsolidado: auto | jefe | promedio-de-colaboradores,
+// ignorando baldes vacíos.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function ResumenFinal({ evaluaciones, comportamientos }: { evaluaciones: any[]; comportamientos: any[] }) {
+  const resumenFunciones = calcularResumenFunciones(evaluaciones)
+  const resumenComportamientos = calcularResumenComportamientos(comportamientos)
+
+  const hayFunciones = resumenFunciones.length > 0
+  const hayComportamientos = resumenComportamientos.length > 0
+
+  if (!hayFunciones && !hayComportamientos) return null
+
+  return (
+    <div className="space-y-5">
+      <Seccion titulo="4. Resumen final consolidado">
+        <p className="mb-4 text-sm text-muted-foreground">
+          Promedio por cada función/servicio y comportamiento evaluado, consolidando las
+          calificaciones de todos los evaluadores (autoevaluación, jefe directo y colaboradores).
+        </p>
+
+        {hayFunciones && (
+          <div className="avoid-break mb-5">
+            <h4 className="mb-2 text-sm font-semibold text-foreground">Funciones / Servicios</h4>
+            <TablaResumen filas={resumenFunciones} labelColumna="Función / Servicio" />
+          </div>
+        )}
+
+        {hayComportamientos && (
+          <div className="avoid-break">
+            <h4 className="mb-2 text-sm font-semibold text-foreground">Comportamientos / Competencias</h4>
+            <TablaResumen filas={resumenComportamientos} labelColumna="Comportamiento" />
+          </div>
+        )}
+      </Seccion>
+    </div>
+  )
+}
+
+type FilaResumen = {
+  nombre: string
+  auto: number | null
+  jefe: number | null
+  colaboradores: number | null
+  promedioFinal: number | null
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function calcularResumenFunciones(evaluaciones: any[]): FilaResumen[] {
+  const conDetalle = evaluaciones.filter((ev) => (ev.evaluacion_detalle ?? []).length > 0)
+  if (!conDetalle.length) return []
+
+  // Recopilar todas las funciones únicas
+  const funcionesSet: string[] = []
+  for (const ev of conDetalle) {
+    for (const d of ev.evaluacion_detalle ?? []) {
+      if (d.descripcion_funcion && !funcionesSet.includes(d.descripcion_funcion)) {
+        funcionesSet.push(d.descripcion_funcion)
+      }
+    }
+  }
+
+  return funcionesSet.map((nombre) => {
+    // Separar evaluaciones por tipo ("balde")
+    const autoEvals = conDetalle.filter((ev) => ev.tipo === "auto")
+    const jefeEvals = conDetalle.filter((ev) => ev.tipo === "jefe")
+    const colabEvals = conDetalle.filter((ev) => String(ev.tipo ?? "").startsWith("colaborador"))
+
+    const buscarCalif = (ev: /* eslint-disable-line @typescript-eslint/no-explicit-any */ any) => {
+      const d = (ev.evaluacion_detalle ?? []).find(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (x: any) => x.descripcion_funcion === nombre
+      )
+      return d?.calificacion != null ? Number(d.calificacion) : null
+    }
+
+    // Auto: tomar la primera (normalmente solo hay una)
+    const autoCalifs = autoEvals.map(buscarCalif).filter((v): v is number => v !== null)
+    const autoVal = autoCalifs.length ? autoCalifs.reduce((a, b) => a + b, 0) / autoCalifs.length : null
+
+    // Jefe: tomar la primera
+    const jefeCalifs = jefeEvals.map(buscarCalif).filter((v): v is number => v !== null)
+    const jefeVal = jefeCalifs.length ? jefeCalifs.reduce((a, b) => a + b, 0) / jefeCalifs.length : null
+
+    // Colaboradores: promedio de todos los colaboradores
+    const colabCalifs = colabEvals.map(buscarCalif).filter((v): v is number => v !== null)
+    const colabVal = colabCalifs.length ? colabCalifs.reduce((a, b) => a + b, 0) / colabCalifs.length : null
+
+    // Promedio final = promedio de baldes presentes
+    const baldes = [autoVal, jefeVal, colabVal].filter((v): v is number => v !== null)
+    const promedioFinal = baldes.length ? baldes.reduce((a, b) => a + b, 0) / baldes.length : null
+
+    return { nombre, auto: autoVal, jefe: jefeVal, colaboradores: colabVal, promedioFinal }
+  })
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function calcularResumenComportamientos(comportamientos: any[]): FilaResumen[] {
+  const conDetalle = comportamientos.filter((c) => (c.comportamiento_detalle ?? []).length > 0)
+  if (!conDetalle.length) return []
+
+  // Recopilar todas las competencias únicas
+  const competenciasSet: string[] = []
+  for (const c of conDetalle) {
+    for (const d of c.comportamiento_detalle ?? []) {
+      const nombre = d.competencias?.nombre
+      if (nombre && !competenciasSet.includes(nombre)) {
+        competenciasSet.push(nombre)
+      }
+    }
+  }
+
+  return competenciasSet.map((nombre) => {
+    // Los comportamientos tienen rol en vez de tipo
+    const autoEvals = conDetalle.filter((c) => c.rol === "auto")
+    const jefeEvals = conDetalle.filter((c) => c.rol === "jefe")
+    const colabEvals = conDetalle.filter((c) => String(c.rol ?? "").startsWith("colaborador"))
+
+    const buscarCalif = (c: /* eslint-disable-line @typescript-eslint/no-explicit-any */ any) => {
+      const d = (c.comportamiento_detalle ?? []).find(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (x: any) => x.competencias?.nombre === nombre
+      )
+      return d?.calificacion != null ? Number(d.calificacion) : null
+    }
+
+    const autoCalifs = autoEvals.map(buscarCalif).filter((v): v is number => v !== null)
+    const autoVal = autoCalifs.length ? autoCalifs.reduce((a, b) => a + b, 0) / autoCalifs.length : null
+
+    const jefeCalifs = jefeEvals.map(buscarCalif).filter((v): v is number => v !== null)
+    const jefeVal = jefeCalifs.length ? jefeCalifs.reduce((a, b) => a + b, 0) / jefeCalifs.length : null
+
+    const colabCalifs = colabEvals.map(buscarCalif).filter((v): v is number => v !== null)
+    const colabVal = colabCalifs.length ? colabCalifs.reduce((a, b) => a + b, 0) / colabCalifs.length : null
+
+    const baldes = [autoVal, jefeVal, colabVal].filter((v): v is number => v !== null)
+    const promedioFinal = baldes.length ? baldes.reduce((a, b) => a + b, 0) / baldes.length : null
+
+    return { nombre, auto: autoVal, jefe: jefeVal, colaboradores: colabVal, promedioFinal }
+  })
+}
+
+function TablaResumen({ filas, labelColumna }: { filas: FilaResumen[]; labelColumna: string }) {
+  // Gran promedio: promedio de los promedios finales de cada fila
+  const promediosPresentes = filas.map((f) => f.promedioFinal).filter((v): v is number => v !== null)
+  const granPromedio = promediosPresentes.length
+    ? promediosPresentes.reduce((a, b) => a + b, 0) / promediosPresentes.length
+    : null
+
+  const fmtVal = (v: number | null) => (v !== null ? v.toFixed(1) : "—")
+
+  const nivel = granPromedio !== null ? nivelDesempeno(granPromedio) : null
+
+  return (
+    <div className="rounded-xl border border-border">
+      {/* Mobile layout */}
+      <div className="divide-y divide-border sm:hidden print:hidden">
+        {filas.map(({ nombre, auto, jefe, colaboradores, promedioFinal }) => (
+          <div key={nombre} className="avoid-break p-3">
+            <div className="mb-2 text-sm text-foreground">{nombre}</div>
+            <div className="flex flex-wrap gap-2">
+              <div className="flex min-w-[80px] flex-1 items-center justify-between rounded-lg bg-muted/40 px-2.5 py-1.5">
+                <span className="text-xs text-muted-foreground">Auto</span>
+                <span className="text-sm font-semibold text-foreground">{fmtVal(auto)}</span>
+              </div>
+              <div className="flex min-w-[80px] flex-1 items-center justify-between rounded-lg bg-muted/40 px-2.5 py-1.5">
+                <span className="text-xs text-muted-foreground">Jefe</span>
+                <span className="text-sm font-semibold text-foreground">{fmtVal(jefe)}</span>
+              </div>
+              <div className="flex min-w-[80px] flex-1 items-center justify-between rounded-lg bg-muted/40 px-2.5 py-1.5">
+                <span className="text-xs text-muted-foreground">Colab.</span>
+                <span className="text-sm font-semibold text-foreground">{fmtVal(colaboradores)}</span>
+              </div>
+              <div className="flex min-w-[80px] flex-1 items-center justify-between rounded-lg bg-primary/10 px-2.5 py-1.5">
+                <span className="text-xs font-medium text-foreground">Prom.</span>
+                <span className="text-sm font-bold text-foreground">{fmtVal(promedioFinal)}</span>
+              </div>
+            </div>
+          </div>
+        ))}
+        {/* Totals row mobile */}
+        <div className="bg-muted/30 p-3">
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-semibold text-foreground">Promedio General</span>
+            <div className="flex items-center gap-2">
+              <span className="text-lg font-bold text-foreground">{fmtVal(granPromedio)}</span>
+              {nivel && (
+                <Badge className={nivel.letra === "A" ? "bg-success/15 text-success" : "bg-destructive/10 text-destructive"}>
+                  {nivel.label}
+                </Badge>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Desktop / print layout */}
+      <div className="hidden overflow-x-auto sm:block print:block">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-border bg-muted/40">
+              <th className="p-2.5 text-left font-medium text-muted-foreground">{labelColumna}</th>
+              <th className="min-w-[90px] p-2.5 text-center font-medium text-muted-foreground">Autoevaluación</th>
+              <th className="min-w-[90px] p-2.5 text-center font-medium text-muted-foreground">Jefe</th>
+              <th className="min-w-[90px] p-2.5 text-center font-medium text-muted-foreground">Colaboradores</th>
+              <th className="min-w-[100px] p-2.5 text-center font-semibold text-foreground">Promedio /10</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filas.map(({ nombre, auto, jefe, colaboradores, promedioFinal }, i) => (
+              <tr key={nombre} className={i > 0 ? "border-t border-border" : undefined}>
+                <td className="p-2.5 text-foreground">{nombre}</td>
+                <td className="p-2.5 text-center font-semibold text-foreground">{fmtVal(auto)}</td>
+                <td className="p-2.5 text-center font-semibold text-foreground">{fmtVal(jefe)}</td>
+                <td className="p-2.5 text-center font-semibold text-foreground">{fmtVal(colaboradores)}</td>
+                <td className="p-2.5 text-center font-bold text-foreground">{fmtVal(promedioFinal)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="border-t-2 border-border bg-muted/30">
+              <td className="p-2.5 font-semibold text-foreground">Promedio General</td>
+              <td className="p-2.5" />
+              <td className="p-2.5" />
+              <td className="p-2.5" />
+              <td className="p-2.5 text-center">
+                <span className="text-lg font-bold text-foreground">{fmtVal(granPromedio)}</span>
+                {nivel && (
+                  <div className="mt-0.5">
+                    <Badge className={nivel.letra === "A" ? "bg-success/15 text-success" : "bg-destructive/10 text-destructive"}>
+                      {nivel.label}
+                    </Badge>
+                  </div>
+                )}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
     </div>
   )
 }
