@@ -774,11 +774,6 @@ function calcularResumenFunciones(evaluaciones: any[]): FilaResumen[] {
   }
 
   return funcionesSet.map((nombre) => {
-    // Separar evaluaciones por tipo ("balde")
-    const autoEvals = conDetalle.filter((ev) => ev.tipo === "auto")
-    const jefeEvals = conDetalle.filter((ev) => ev.tipo === "jefe")
-    const colabEvals = conDetalle.filter((ev) => String(ev.tipo ?? "").startsWith("colaborador"))
-
     const buscarCalif = (ev: /* eslint-disable-line @typescript-eslint/no-explicit-any */ any) => {
       const d = (ev.evaluacion_detalle ?? []).find(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -787,21 +782,23 @@ function calcularResumenFunciones(evaluaciones: any[]): FilaResumen[] {
       return d?.calificacion != null ? Number(d.calificacion) : null
     }
 
-    // Auto: tomar la primera (normalmente solo hay una)
+    // Valores por tipo (para las columnas de desglose)
+    const autoEvals = conDetalle.filter((ev) => ev.tipo === "auto")
+    const jefeEvals = conDetalle.filter((ev) => ev.tipo === "jefe")
+    const colabEvals = conDetalle.filter((ev) => String(ev.tipo ?? "").startsWith("colaborador"))
+
     const autoCalifs = autoEvals.map(buscarCalif).filter((v): v is number => v !== null)
     const autoVal = autoCalifs.length ? autoCalifs.reduce((a, b) => a + b, 0) / autoCalifs.length : null
 
-    // Jefe: tomar la primera
     const jefeCalifs = jefeEvals.map(buscarCalif).filter((v): v is number => v !== null)
     const jefeVal = jefeCalifs.length ? jefeCalifs.reduce((a, b) => a + b, 0) / jefeCalifs.length : null
 
-    // Colaboradores: promedio de todos los colaboradores
     const colabCalifs = colabEvals.map(buscarCalif).filter((v): v is number => v !== null)
     const colabVal = colabCalifs.length ? colabCalifs.reduce((a, b) => a + b, 0) / colabCalifs.length : null
 
-    // Promedio final = promedio de baldes presentes
-    const baldes = [autoVal, jefeVal, colabVal].filter((v): v is number => v !== null)
-    const promedioFinal = baldes.length ? baldes.reduce((a, b) => a + b, 0) / baldes.length : null
+    // Promedio final = promedio plano de TODAS las calificaciones individuales
+    const todasCalifs = conDetalle.map(buscarCalif).filter((v): v is number => v !== null)
+    const promedioFinal = todasCalifs.length ? todasCalifs.reduce((a, b) => a + b, 0) / todasCalifs.length : null
 
     return { nombre, auto: autoVal, jefe: jefeVal, colaboradores: colabVal, promedioFinal }
   })
@@ -824,11 +821,6 @@ function calcularResumenComportamientos(comportamientos: any[]): FilaResumen[] {
   }
 
   return competenciasSet.map((nombre) => {
-    // Los comportamientos tienen rol en vez de tipo
-    const autoEvals = conDetalle.filter((c) => c.rol === "auto")
-    const jefeEvals = conDetalle.filter((c) => c.rol === "jefe")
-    const colabEvals = conDetalle.filter((c) => String(c.rol ?? "").startsWith("colaborador"))
-
     const buscarCalif = (c: /* eslint-disable-line @typescript-eslint/no-explicit-any */ any) => {
       const d = (c.comportamiento_detalle ?? []).find(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -836,6 +828,11 @@ function calcularResumenComportamientos(comportamientos: any[]): FilaResumen[] {
       )
       return d?.calificacion != null ? Number(d.calificacion) : null
     }
+
+    // Valores por tipo (para las columnas de desglose)
+    const autoEvals = conDetalle.filter((c) => c.rol === "auto")
+    const jefeEvals = conDetalle.filter((c) => c.rol === "jefe")
+    const colabEvals = conDetalle.filter((c) => String(c.rol ?? "").startsWith("colaborador"))
 
     const autoCalifs = autoEvals.map(buscarCalif).filter((v): v is number => v !== null)
     const autoVal = autoCalifs.length ? autoCalifs.reduce((a, b) => a + b, 0) / autoCalifs.length : null
@@ -846,8 +843,9 @@ function calcularResumenComportamientos(comportamientos: any[]): FilaResumen[] {
     const colabCalifs = colabEvals.map(buscarCalif).filter((v): v is number => v !== null)
     const colabVal = colabCalifs.length ? colabCalifs.reduce((a, b) => a + b, 0) / colabCalifs.length : null
 
-    const baldes = [autoVal, jefeVal, colabVal].filter((v): v is number => v !== null)
-    const promedioFinal = baldes.length ? baldes.reduce((a, b) => a + b, 0) / baldes.length : null
+    // Promedio final = promedio plano de TODAS las calificaciones individuales
+    const todasCalifs = conDetalle.map(buscarCalif).filter((v): v is number => v !== null)
+    const promedioFinal = todasCalifs.length ? todasCalifs.reduce((a, b) => a + b, 0) / todasCalifs.length : null
 
     return { nombre, auto: autoVal, jefe: jefeVal, colaboradores: colabVal, promedioFinal }
   })
