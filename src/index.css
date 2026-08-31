@@ -262,6 +262,7 @@
     -webkit-print-color-adjust: exact !important;
   }
   @page {
+    size: landscape;
     margin: 16mm 14mm;
   }
 }

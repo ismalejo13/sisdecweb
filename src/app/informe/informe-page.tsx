@@ -514,24 +514,25 @@ function ComparacionFunciones({ evaluaciones }: { evaluaciones: any[] }) {
       </div>
 
       <div className="hidden overflow-x-auto sm:block print:block">
-        <table className="w-full text-sm">
+        <table className="w-full text-sm print:text-xs">
           <thead>
             <tr className="border-b border-border bg-muted/40">
-              <th className="p-2.5 text-left font-medium text-muted-foreground">Función</th>
+              <th className="p-2.5 print:p-1 text-left font-medium text-muted-foreground">Función</th>
               {columnas.map((ev) => (
-                <th key={ev.id} className="min-w-[110px] p-2.5 text-center font-medium text-muted-foreground">
-                  {etiquetaTipoEvaluacion(ev.tipo)}
+                <th key={ev.id} className="min-w-[110px] print:min-w-0 p-2.5 print:p-1 text-center font-medium text-muted-foreground">
+                  <span className="print:hidden">{etiquetaTipoEvaluacion(ev.tipo)}</span>
+                  <span className="hidden print:inline">{etiquetaTipoEvaluacion(ev.tipo).replace("Colaborador ", "Colab. ")}</span>
                 </th>
               ))}
-              <th className="min-w-[90px] p-2.5 text-center font-semibold text-foreground">Promedio</th>
+              <th className="min-w-[90px] print:min-w-0 p-2.5 print:p-1 text-center font-semibold text-foreground">Promedio</th>
             </tr>
           </thead>
           <tbody>
             {filas.map(({ desc, puntajes, divergen, promedio }, i) => (
               <tr key={desc} className={i > 0 ? "border-t border-border" : undefined}>
-                <td className="p-2.5 text-foreground">{desc}</td>
+                <td className="p-2.5 print:p-1 text-foreground">{desc}</td>
                 {puntajes.map((p, j) => (
-                  <td key={j} className="p-2.5 text-center">
+                  <td key={j} className="p-2.5 print:p-1 text-center">
                     {p.calificacion !== null ? (
                       <span className={`font-semibold ${divergen ? "text-warning" : "text-foreground"}`}>
                         {p.calificacion}
@@ -546,7 +547,7 @@ function ComparacionFunciones({ evaluaciones }: { evaluaciones: any[] }) {
                     )}
                   </td>
                 ))}
-                <td className="p-2.5 text-center font-bold text-foreground">
+                <td className="p-2.5 print:p-1 text-center font-bold text-foreground">
                   {promedio !== null ? promedio.toFixed(1) : "—"}
                 </td>
               </tr>
@@ -683,25 +684,28 @@ function ComparacionComportamientos({ comportamientos }: { comportamientos: any[
       </div>
 
       <div className="hidden overflow-x-auto sm:block print:block">
-        <table className="w-full text-sm">
+        <table className="w-full text-sm print:text-xs">
           <thead>
             <tr className="border-b border-border bg-muted/40">
-              <th className="p-2.5 text-left font-medium text-muted-foreground">Competencia</th>
+              <th className="p-2.5 print:p-1 text-left font-medium text-muted-foreground">Competencia</th>
               {columnas.map((c) => (
-                <th key={c.id} className="min-w-[110px] p-2.5 text-center font-medium text-muted-foreground">
-                  <div>{etiquetaTipoEvaluacion(c.rol)}</div>
-                  <div className="text-xs font-normal opacity-70">{c.evaluador_nombre}</div>
+                <th key={c.id} className="min-w-[110px] print:min-w-0 p-2.5 print:p-1 text-center font-medium text-muted-foreground">
+                  <div>
+                    <span className="print:hidden">{etiquetaTipoEvaluacion(c.rol)}</span>
+                    <span className="hidden print:inline">{etiquetaTipoEvaluacion(c.rol).replace("Colaborador ", "Colab. ")}</span>
+                  </div>
+                  <div className="text-xs print:text-[9px] font-normal opacity-70 leading-tight">{c.evaluador_nombre}</div>
                 </th>
               ))}
-              <th className="min-w-[90px] p-2.5 text-center font-semibold text-foreground">Promedio</th>
+              <th className="min-w-[90px] print:min-w-0 p-2.5 print:p-1 text-center font-semibold text-foreground">Promedio</th>
             </tr>
           </thead>
           <tbody>
             {filas.map(({ desc, puntajes, divergen, promedio }, i) => (
               <tr key={desc} className={i > 0 ? "border-t border-border" : undefined}>
-                <td className="p-2.5 text-foreground">{desc}</td>
+                <td className="p-2.5 print:p-1 text-foreground">{desc}</td>
                 {puntajes.map((p, j) => (
-                  <td key={j} className="p-2.5 text-center">
+                  <td key={j} className="p-2.5 print:p-1 text-center">
                     {p.calificacion !== null ? (
                       <span className={`font-semibold ${divergen ? "text-warning" : "text-foreground"}`}>
                         {p.calificacion}
@@ -711,7 +715,7 @@ function ComparacionComportamientos({ comportamientos }: { comportamientos: any[
                     )}
                   </td>
                 ))}
-                <td className="p-2.5 text-center font-bold text-foreground">
+                <td className="p-2.5 print:p-1 text-center font-bold text-foreground">
                   {promedio !== null ? promedio.toFixed(1) : "—"}
                 </td>
               </tr>
