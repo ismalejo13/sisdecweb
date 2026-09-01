@@ -60,14 +60,27 @@ export async function yaExisteCalificacionFunciones(empleadoId: string, rol: Rol
   return !!data
 }
 
-/** Trae la última calificación de funciones que este evaluador ya
- * había hecho, para reconstruir el estado del wizard si vuelve a
- * terminar la evaluación de desempeño en otra visita. */
+export async function obtenerPrioridadAprobada(
+  empleadoId: string,
+  cargoId: string | null
+): Promise<FuncionCalificada[]> {
+  const guardadas = await obtenerCalificacionFuncionesGuardada(empleadoId, "aprobado", cargoId)
+  return Object.values(guardadas).map(c => ({
+    idx: c.idx,
+    descripcion_funcion: c.funcion,
+    frecuencia: c.frecuencia,
+    consecuencia: c.consecuencia,
+    complejidad: c.complejidad,
+    puntaje_prioridad: c.total,
+    incluida: c.incluida,
+  }))
+}
+
 export async function obtenerCalificacionFuncionesGuardada(
   empleadoId: string,
   rol: RolCalificacion,
   cargoId: string | null
-): Promise<Record<number, { frecuencia: number; consecuencia: number; complejidad: number }>> {
+): Promise<Record<number, { idx: number; funcion: string; frecuencia: number; consecuencia: number; complejidad: number; total: number; incluida: boolean }>> {
   let q = supabase
     .from("calificacion_funciones")
     .select("calificaciones")
@@ -83,10 +96,18 @@ export async function obtenerCalificacionFuncionesGuardada(
   if (error) throw error
   const raw = data?.calificaciones
   if (!Array.isArray(raw)) return {}
-  const out: Record<number, { frecuencia: number; consecuencia: number; complejidad: number }> = {}
+  const out: Record<number, { idx: number; funcion: string; frecuencia: number; consecuencia: number; complejidad: number; total: number; incluida: boolean }> = {}
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   for (const c of raw as any[]) {
-    out[c.idx] = { frecuencia: c.frecuencia, consecuencia: c.consecuencia, complejidad: c.complejidad }
+    out[c.idx] = { 
+      idx: c.idx, 
+      funcion: c.funcion, 
+      frecuencia: c.frecuencia, 
+      consecuencia: c.consecuencia, 
+      complejidad: c.complejidad, 
+      total: c.total, 
+      incluida: c.incluida ?? true 
+    }
   }
   return out
 }
@@ -142,22 +163,16 @@ export async function yaExisteComportamiento(empleadoId: string, rol: TipoEvalua
 }
 
 export async function obtenerPrioridadAuto(empleadoId: string, cargoId: string | null): Promise<FuncionCalificada[]> {
-  let q = supabase
-    .from("evaluaciones")
-    .select("funciones_priorizadas")
-    .eq("empleado_id", empleadoId)
-    .eq("tipo", "auto")
-
-  if (cargoId) {
-    q = q.eq("cargo_id", cargoId)
-  } else {
-    q = q.is("cargo_id", null)
-  }
-
-  const { data } = await q.maybeSingle()
-  const raw = data?.funciones_priorizadas
-  if (Array.isArray(raw)) return raw as unknown as FuncionCalificada[]
-  return []
+  const guardadas = await obtenerCalificacionFuncionesGuardada(empleadoId, "auto", cargoId)
+  return Object.values(guardadas).map(c => ({
+    idx: c.idx,
+    descripcion_funcion: c.funcion,
+    frecuencia: c.frecuencia,
+    consecuencia: c.consecuencia,
+    complejidad: c.complejidad,
+    puntaje_prioridad: c.total,
+    incluida: c.incluida,
+  }))
 }
 
 export async function guardarCalificacionFunciones(input: {
@@ -168,7 +183,7 @@ export async function guardarCalificacionFunciones(input: {
   empleadoNombre: string
   evaluadorNombre: string
   rol: RolCalificacion
-  calificaciones: { idx: number; funcion: string; frecuencia: number; consecuencia: number; complejidad: number; total: number }[]
+  calificaciones: { idx: number; funcion: string; frecuencia: number; consecuencia: number; complejidad: number; total: number; incluida?: boolean }[]
 }) {
   const { error } = await supabase.from("calificacion_funciones").insert({
     empresa_id: input.empresaId,

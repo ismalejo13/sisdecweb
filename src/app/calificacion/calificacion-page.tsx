@@ -185,23 +185,40 @@ function CalificacionWizard({ empresa }: { empresa: { id: string; nombre: string
 
     setVerificando(true)
     try {
-      const [auto, yaCalificoFunciones] = await Promise.all([
-        obtenerPrioridadAuto(empleadoSel.id, cargoAUsar.id),
-        yaExisteCalificacionFunciones(empleadoSel.id, rolParaCalificacionFunciones(rol), cargoAUsar.id),
+      const [yaAprobo, auto, yaCalificoJefe] = await Promise.all([
+        yaExisteCalificacionFunciones(empleadoSel.id, "aprobado", cargoAUsar.id),
+        obtenerPrioridadAuto(empleadoSel.id, cargoAUsar.id), // Retorna las funciones auto si existen
+        yaExisteCalificacionFunciones(empleadoSel.id, "jefe", cargoAUsar.id),
       ])
       
+      const yaCalificoAuto = auto.length > 0
       setPrioridadAuto(auto)
-      if (yaCalificoFunciones) {
-        const guardadas = await obtenerCalificacionFuncionesGuardada(
+
+      if (yaAprobo) {
+        setStep(4) // Ya completó todo
+        return
+      }
+
+      if (yaCalificoAuto) {
+        // Jefe y Empleado calificaron, toca Aprobar
+        const guardadasJefe = await obtenerCalificacionFuncionesGuardada(
           empleadoSel.id,
-          rolParaCalificacionFunciones(rol),
+          "jefe",
           cargoAUsar.id
         )
-        setCalifsFunciones(guardadas)
-        setStep(2)
-      } else {
-        setStep(1)
+        setCalifsFunciones(guardadasJefe)
+        setStep(3) // Pantalla de aprobación
+        return
       }
+
+      if (yaCalificoJefe) {
+        // Jefe ya calificó pero empleado aún no
+        setStep(2) // Pantalla de espera
+        return
+      }
+
+      // Jefe no ha calificado
+      setStep(1) // Jefe califica
     } catch (e) {
       setErrorIdentidad(e instanceof Error ? e.message : "Error al verificar.")
     } finally {
@@ -216,7 +233,38 @@ function CalificacionWizard({ empresa }: { empresa: { id: string; nombre: string
     })
   }
 
-  async function continuarDesdeFunciones() {
+  async function guardarCalificacionJefe() {
+    if (!empleadoSel || !rol) return
+    setEnviando(true)
+    setError(null)
+    try {
+      const p = calcularPrioridadCombinada(funciones, califsFunciones, [])
+      await guardarCalificacionFunciones({
+        empresaId: empresa.id,
+        empleadoId: empleadoSel.id,
+        cargoId: cargoAUsar.id,
+        cargoNombre: cargoAUsar.nombre,
+        empleadoNombre: empleadoSel.nombre,
+        evaluadorNombre,
+        rol: "jefe",
+        calificaciones: p.map((f) => ({
+          idx: f.idx,
+          funcion: f.descripcion_funcion,
+          frecuencia: f.frecuencia,
+          consecuencia: f.consecuencia,
+          complejidad: f.complejidad,
+          total: f.puntaje_prioridad,
+        })),
+      })
+      setStep(2) // Ahora esperar al empleado
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Error al guardar la calificación del jefe.")
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  async function guardarAprobacionFinal() {
     if (!empleadoSel || !rol) return
     setEnviando(true)
     setError(null)
@@ -228,7 +276,7 @@ function CalificacionWizard({ empresa }: { empresa: { id: string; nombre: string
         cargoNombre: cargoAUsar.nombre,
         empleadoNombre: empleadoSel.nombre,
         evaluadorNombre,
-        rol: rolParaCalificacionFunciones(rol),
+        rol: "aprobado",
         calificaciones: prioridad.map((f) => ({
           idx: f.idx,
           funcion: f.descripcion_funcion,
@@ -236,12 +284,13 @@ function CalificacionWizard({ empresa }: { empresa: { id: string; nombre: string
           consecuencia: f.consecuencia,
           complejidad: f.complejidad,
           total: f.puntaje_prioridad,
+          incluida: f.incluida
         })),
       })
-      setStep(3)
+      setStep(4) // Completado
       setFinalizado(true)
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Error al guardar la calificación de funciones.")
+      setError(e instanceof Error ? e.message : "Error al aprobar las funciones.")
     } finally {
       setEnviando(false)
     }
@@ -249,8 +298,9 @@ function CalificacionWizard({ empresa }: { empresa: { id: string; nombre: string
 
   const stepLabels = [
     "Identificación",
-    "Calificar funciones",
-    "Funciones claves",
+    "Calificar",
+    "Esperando Empleado",
+    "Aprobar Prioridades",
     "Completado"
   ]
 
@@ -372,7 +422,7 @@ function CalificacionWizard({ empresa }: { empresa: { id: string; nombre: string
         <Card>
           <CardContent className="space-y-5 pt-6">
             <p className="text-sm text-muted-foreground">
-              Califica cada función de <strong>{empleadoSel.nombre}</strong> (Cargo: {cargoAUsar.nombre}) por
+              Como jefe directo, debes calificar primero cada función de <strong>{empleadoSel.nombre}</strong> (Cargo: {cargoAUsar.nombre}) por
               frecuencia, consecuencia de errores y complejidad.
             </p>
             {funcionesQuery.isLoading && <LoadingScreen />}
@@ -397,35 +447,12 @@ function CalificacionWizard({ empresa }: { empresa: { id: string; nombre: string
                       </Campo>
                     </>
                   )}
-                  <Button
-                    type="button"
-                    variant={excluida ? "outline" : "ghost"}
-                    size="sm"
-                    onClick={() =>
-                      setExcluidasManualmente((prev) => {
-                        const next = new Set(prev)
-                        if (excluida) next.delete(idx)
-                        else next.add(idx)
-                        return next
-                      })
-                    }
-                  >
-                    {excluida ? (
-                      <>
-                        <Undo2 className="size-3.5" /> Sí es de su cargo, calificarla
-                      </>
-                    ) : (
-                      <>
-                        <Ban className="size-3.5" /> Esta función no es de su cargo
-                      </>
-                    )}
-                  </Button>
                 </div>
               )
             })}
             {error && <p className="text-sm font-medium text-destructive">{error}</p>}
-            <Button onClick={() => setStep(2)} disabled={enviando}>
-              Continuar →
+            <Button onClick={guardarCalificacionJefe} disabled={enviando || funciones.some((_, idx) => !califsFunciones[idx]?.frecuencia || !califsFunciones[idx]?.consecuencia || !califsFunciones[idx]?.complejidad)}>
+              {enviando ? "Guardando..." : "Guardar mis Prioridades →"}
             </Button>
           </CardContent>
         </Card>
@@ -433,12 +460,25 @@ function CalificacionWizard({ empresa }: { empresa: { id: string; nombre: string
 
       {step === 2 && empleadoSel && (
         <Card>
+          <CardContent className="space-y-5 pt-6 text-center">
+            <TriangleAlert className="size-9 text-warning mx-auto" strokeWidth={1.5} />
+            <p className="text-sm text-muted-foreground">
+              Ya calificaste tus prioridades como Jefe para <strong>{empleadoSel.nombre}</strong>. Ahora el empleado debe ingresar y realizar su propia calificación de prioridades.
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Vuelve a esta pantalla cuando el empleado haya terminado para revisar el promedio y aprobar la lista definitiva de funciones.
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
+      {step === 3 && empleadoSel && (
+        <Card>
           <CardContent className="space-y-4 pt-6">
             <p className="text-sm text-muted-foreground">
               Estas son las funciones claves de <strong>{empleadoSel.nombre}</strong>{" "}
-              (Cargo: {cargoAUsar.nombre}) según tu calificación (combinada con su autoevaluación, cuando ya
-              existe). Si alguna se descartó y creés que debería seguir, o al
-              revés, podés cambiarlo acá antes de continuar.
+              (Cargo: {cargoAUsar.nombre}) tras el promedio entre tu calificación y la de él/ella. Revisa y aprueba si estas son las que van.
+              Si quieres agregar o quitar alguna manualmente, puedes hacerlo acá antes de aprobar.
             </p>
             <div className="space-y-2">
               {prioridad.map((f) => (
@@ -451,7 +491,7 @@ function CalificacionWizard({ empresa }: { empresa: { id: string; nombre: string
                   <span>{f.descripcion_funcion}</span>
                   <div className="flex shrink-0 items-center gap-2">
                     <Badge variant={f.incluida ? "default" : "outline"}>
-                      {f.puntaje_prioridad.toFixed(0)}
+                      {f.puntaje_prioridad.toFixed(1)}
                     </Badge>
                     <Button
                       type="button"
@@ -469,24 +509,21 @@ function CalificacionWizard({ empresa }: { empresa: { id: string; nombre: string
             </div>
             {error && <p className="text-sm font-medium text-destructive">{error}</p>}
             <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setStep(1)}>
-                ← Atrás
-              </Button>
-              <Button onClick={continuarDesdeFunciones} disabled={enviando}>
-                {enviando ? "Guardando…" : "Finalizar Calificación →"}
+              <Button onClick={guardarAprobacionFinal} disabled={enviando}>
+                {enviando ? "Guardando…" : "Aprobar Lista Definitiva →"}
               </Button>
             </div>
           </CardContent>
         </Card>
       )}
 
-      {step === 3 && finalizado && (
+      {step === 4 && (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 py-14 text-center">
             <CircleCheck className="size-9 text-success" strokeWidth={1.5} />
-            <h2 className="font-heading text-xl">Funciones calificadas</h2>
+            <h2 className="font-heading text-xl">Prioridades Aprobadas</h2>
             <p className="max-w-sm text-sm text-muted-foreground">
-              Se ha guardado la priorización de funciones para este cargo. Ahora puedes proceder a realizar la Evaluación 360°.
+              Se ha guardado la priorización de funciones definitiva para este cargo. Ahora puedes proceder a realizar la Evaluación de Desempeño 360°.
             </p>
           </CardContent>
         </Card>

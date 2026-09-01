@@ -24,15 +24,11 @@ import { useEmpleadoCargosAdicionales } from "@/features/empleados/api"
 import type { TipoEvaluacion } from "@/types/database"
 import type { FuncionCalificada } from "@/features/autoevaluacion/api"
 import {
-  useEmpleadosParaEvaluar,
   yaExisteEvaluacion,
   yaExisteComportamiento,
-  obtenerPrioridadAuto,
+  obtenerPrioridadAprobada,
   guardarEvaluacionDesempeno,
   guardarComportamientos,
-  calcularPrioridadCombinada,
-  yaExisteCalificacionFunciones,
-  obtenerCalificacionFuncionesGuardada,
 } from "@/features/evaluador/api"
 
 const ROLES: { v: TipoEvaluacion; label: string }[] = [
@@ -102,22 +98,12 @@ function EvaluadorWizard({ empresa }: { empresa: { id: string; nombre: string } 
   const [errorIdentidad, setErrorIdentidad] = useState<string | null>(null)
   const [verificando, setVerificando] = useState(false)
 
-  const [califsFunciones, setCalifsFunciones] = useState<
-    Record<number, { frecuencia: number; consecuencia: number; complejidad: number }>
-  >({})
-  const [prioridadAuto, setPrioridadAuto] = useState<FuncionCalificada[]>([])
-  // "Esta función no es de mi cargo": el evaluador la saca por completo
-  // de la calificación (ni prioridad ni desempeño). Distinto de
-  // `overridesIncluida`, que es "sí es mi cargo, pero quiero
-  // incluirla/excluirla a mano" en el paso de revisión de funciones
-  // claves, después de ver el corte automático.
-  const [excluidasManualmente] = useState<Set<number>>(new Set())
-  const [overridesIncluida] = useState<Record<number, boolean>>({})
   const [notasDesempeno, setNotasDesempeno] = useState<Record<number, number>>({})
   const [califsComportamiento, setCalifsComportamiento] = useState<Record<string, number>>({})
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [resultado, setResultado] = useState<{ desempeno: number; comportamiento: number | null } | null>(null)
+  const [prioridadAprobada, setPrioridadAprobada] = useState<FuncionCalificada[]>([])
 
   const empleados: EmpleadoOpcion[] = useMemo(
     () =>
@@ -160,28 +146,7 @@ function EvaluadorWizard({ empresa }: { empresa: { id: string; nombre: string } 
     empleadoSel?.area ?? null
   )
 
-  const funcionesQuery = useFuncionesDeCargo(
-    cargoAUsar.id,
-    cargoAUsar.id === empleadoSel?.cargoId ? empleadoSel?.cargoKey : null
-  )
-  const funciones = useMemo(() => funcionesQuery.data ?? [], [funcionesQuery.data])
-  const prioridadCruda = useMemo(
-    () => calcularPrioridadCombinada(funciones, califsFunciones, prioridadAuto),
-    [funciones, califsFunciones, prioridadAuto]
-  )
-  // Saca las marcadas "no es de mi cargo", aplica los ajustes manuales
-  // del paso de revisión, y ordena por prioridad (mayor primero) — el
-  // mismo orden que usa la autoevaluación, para que las funciones
-  // aparezcan siempre en el mismo orden en todas las pantallas.
-  const prioridad = useMemo(
-    () =>
-      prioridadCruda
-        .filter((f) => !excluidasManualmente.has(f.idx))
-        .map((f) => ({ ...f, incluida: overridesIncluida[f.idx] ?? f.incluida }))
-        .sort((a, b) => b.puntaje_prioridad - a.puntaje_prioridad),
-    [prioridadCruda, excluidasManualmente, overridesIncluida]
-  )
-  const incluidas = prioridad.filter((f) => f.incluida)
+  const incluidas = prioridadAprobada.filter((f) => f.incluida).sort((a, b) => b.puntaje_prioridad - a.puntaje_prioridad)
   const competencias = competenciasQuery.data ?? []
 
   async function confirmarIdentidad() {
@@ -206,46 +171,34 @@ function EvaluadorWizard({ empresa }: { empresa: { id: string; nombre: string } 
 
     setVerificando(true)
     try {
-      const [dup, dupComp, auto, yaCalificoFunciones] = await Promise.all([
+      const [dup, dupComp, aprobadas] = await Promise.all([
         yaExisteEvaluacion(empleadoSel.id, rol, cargoAUsar.id),
         yaExisteComportamiento(empleadoSel.id, rol),
-        obtenerPrioridadAuto(empleadoSel.id, cargoAUsar.id),
-        yaExisteCalificacionFunciones(empleadoSel.id, "jefe", cargoAUsar.id),
+        obtenerPrioridadAprobada(empleadoSel.id, cargoAUsar.id).catch(() => []),
       ])
+
       if (dup && dupComp) {
         setErrorIdentidad(
           `Ya existe una evaluación completa de "${empleadoSel.nombre}" como ${rolLabel(rol)}. No se puede duplicar.`
         )
         return
       }
-      setPrioridadAuto(auto)
 
-      if (!yaCalificoFunciones) {
+      if (aprobadas.length === 0) {
         setErrorIdentidad(
-          `Aún no se ha realizado la priorización de funciones para este cargo. Ve al módulo "Calificación de Funciones" y completa ese paso primero.`
+          `Aún no se ha completado la priorización de funciones para este cargo (falta la aprobación del jefe). No puedes evaluar el desempeño todavía.`
         )
         return
       }
 
-      if (auto.length === 0) {
-        setErrorIdentidad(
-          `El empleado aún no ha realizado su Autoevaluación. Debes esperar a que la complete para poder evaluar las funciones combinadas definitivas.`
-        )
-        return
-      }
+      setPrioridadAprobada(aprobadas)
 
       if (dup && !dupComp) {
         // Desempeño ya está, falta comportamientos -> saltar directo.
         setResultado({ desempeno: dup.promedio ?? 0, comportamiento: null })
         setStep(4)
       } else {
-        // Funciones claves ya están calificadas por el jefe, ir directo a desempeño
-        const guardadas = await obtenerCalificacionFuncionesGuardada(
-          empleadoSel.id,
-          "jefe",
-          cargoAUsar.id
-        )
-        setCalifsFunciones(guardadas)
+        // Ir a desempeño
         setStep(3)
       }
     } catch (e) {
@@ -269,7 +222,7 @@ function EvaluadorWizard({ empresa }: { empresa: { id: string; nombre: string } 
         empleadoNombre: empleadoSel.nombre,
         evaluadorNombre,
         tipo: rol,
-        funciones: prioridad,
+        funciones: prioridadAprobada,
         calificaciones: notasDesempeno,
       })
       setResultado((prev) => ({ desempeno: r.promedio, comportamiento: prev?.comportamiento ?? null }))

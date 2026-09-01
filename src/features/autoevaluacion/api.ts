@@ -41,6 +41,46 @@ export function useJefeYaCalificoFunciones(empleadoId: string | null, cargoId: s
   })
 }
 
+export function useEmpleadoYaCalificoFunciones(empleadoId: string | null, cargoId: string | null) {
+  return useQuery({
+    queryKey: ["empleado-califico-funciones", empleadoId, cargoId],
+    enabled: !!empleadoId,
+    queryFn: async () => {
+      let q = supabase
+        .from("calificacion_funciones")
+        .select("id")
+        .eq("rol", "auto")
+      
+      if (cargoId) q = q.eq("cargo_id", cargoId)
+      else q = q.eq("empleado_id", empleadoId as string).is("cargo_id", null)
+
+      const { data, error } = await q.maybeSingle()
+      if (error) throw error
+      return !!data
+    },
+  })
+}
+
+export function useFuncionesAprobadasYaExisten(empleadoId: string | null, cargoId: string | null) {
+  return useQuery({
+    queryKey: ["funciones-aprobadas-existen", empleadoId, cargoId],
+    enabled: !!empleadoId,
+    queryFn: async () => {
+      let q = supabase
+        .from("calificacion_funciones")
+        .select("id")
+        .eq("rol", "aprobado")
+      
+      if (cargoId) q = q.eq("cargo_id", cargoId)
+      else q = q.eq("empleado_id", empleadoId as string).is("cargo_id", null)
+
+      const { data, error } = await q.maybeSingle()
+      if (error) throw error
+      return !!data
+    },
+  })
+}
+
 /** Última calificación de funciones que hizo el jefe para este
  * empleado (frecuencia/consecuencia/complejidad, no el desempeño) —
  * para promediarla con lo que el empleado califique en su propia
@@ -110,6 +150,37 @@ export function useAutoevaluacionComportamientosExistente(empleadoId: string | n
         .maybeSingle()
       if (error) throw error
       return data
+    },
+  })
+}
+
+export function useFuncionesAprobadas(empleadoId: string | null, cargoId: string | null) {
+  return useQuery({
+    queryKey: ["funciones-aprobadas", empleadoId, cargoId],
+    enabled: !!empleadoId,
+    queryFn: async (): Promise<FuncionCalificada[]> => {
+      let q = supabase
+        .from("calificacion_funciones")
+        .select("calificaciones")
+        .eq("rol", "aprobado")
+
+      if (cargoId) q = q.eq("cargo_id", cargoId)
+      else q = q.eq("empleado_id", empleadoId as string).is("cargo_id", null)
+
+      const { data, error } = await q.order("created_at", { ascending: false }).limit(1).maybeSingle()
+      if (error) throw error
+      const raw = data?.calificaciones
+      if (!Array.isArray(raw)) return []
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return (raw as any[]).map((c) => ({
+        idx: c.idx,
+        descripcion_funcion: c.funcion,
+        frecuencia: c.frecuencia,
+        consecuencia: c.consecuencia,
+        complejidad: c.complejidad,
+        puntaje_prioridad: c.total,
+        incluida: c.incluida ?? true,
+      }))
     },
   })
 }

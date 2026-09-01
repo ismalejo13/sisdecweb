@@ -4,6 +4,7 @@ import { DashboardPage } from "@/app/admin/dashboard-page"
 import { FormularioPage } from "@/app/empleado/formulario-page"
 import { AutoevaluacionPage } from "@/app/empleado/autoevaluacion-page"
 import { EvaluadorPage } from "@/app/evaluador/evaluador-page"
+import { IndicadoresPage } from "@/app/indicadores/indicadores-page"
 import { CalificacionPage } from "@/app/calificacion/calificacion-page"
 import { InformePage } from "@/app/informe/informe-page"
 import { NotFoundPage } from "@/app/not-found-page"
@@ -31,6 +32,7 @@ function App() {
       <Route path="/autoevaluacion" element={<AutoevaluacionPage />} />
       <Route path="/calificacion" element={<CalificacionPage />} />
       <Route path="/evaluador" element={<EvaluadorPage />} />
+      <Route path="/indicadores" element={<IndicadoresPage />} />
       <Route path="/informe" element={<InformePage />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

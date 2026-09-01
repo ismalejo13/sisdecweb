@@ -153,7 +153,7 @@ create table public.calificacion_funciones (
   cargo_nombre     text,
   empleado_nombre  text        not null,
   evaluador_nombre text        not null,
-  rol              text        not null check (rol in ('jefe', 'colaborador')),
+  rol              text        not null check (rol in ('jefe', 'colaborador', 'auto', 'aprobado')),
   calificaciones   jsonb       not null default '[]'::jsonb,
   created_at       timestamptz not null default now()
 );

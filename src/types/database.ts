@@ -35,7 +35,7 @@ export type TipoEvaluacion =
   | "colaborador4"
   | "promocion"
 
-export type RolCalificacion = "jefe" | "colaborador"
+export type RolCalificacion = "jefe" | "colaborador" | "auto" | "aprobado"
 
 export interface Database {
   public: {
@@ -387,6 +387,44 @@ export interface Database {
             referencedColumns: ["id"]
           }
         ]
+      }
+      evaluacion_indicadores: {
+        Row: {
+          id: string
+          empresa_id: string
+          empleado_id: string | null
+          empleado_nombre: string
+          evaluador_nombre: string
+          promedio: number | null
+          created_at: string
+        }
+        Insert: Partial<
+          Database["public"]["Tables"]["evaluacion_indicadores"]["Row"]
+        > & {
+          empresa_id: string
+          empleado_nombre: string
+          evaluador_nombre: string
+        }
+        Update: Partial<
+          Database["public"]["Tables"]["evaluacion_indicadores"]["Row"]
+        >
+        Relationships: []
+      }
+      indicador_detalle: {
+        Row: {
+          id: string
+          evaluacion_id: string
+          indicador_nombre: string
+          calificacion: number
+          created_at: string
+        }
+        Insert: Partial<
+          Database["public"]["Tables"]["indicador_detalle"]["Row"]
+        > & { evaluacion_id: string; indicador_nombre: string; calificacion: number }
+        Update: Partial<
+          Database["public"]["Tables"]["indicador_detalle"]["Row"]
+        >
+        Relationships: []
       }
     }
     Views: {
