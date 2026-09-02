@@ -17,13 +17,13 @@ import {
 } from "@/components/ui/select"
 import { ScalePicker } from "@/components/shared/scale-picker"
 import { ESCALA_DESEMPENO } from "@/lib/escalas"
-import { useFuncionesDeCargo } from "@/features/cargos/api"
 import { useCompetenciasAplicables } from "@/features/competencias/api"
 import { usePromocionActivaDeEmpleado } from "@/features/promociones/api"
 import { useEmpleadoCargosAdicionales } from "@/features/empleados/api"
 import type { TipoEvaluacion } from "@/types/database"
 import type { FuncionCalificada } from "@/features/autoevaluacion/api"
 import {
+  useEmpleadosParaEvaluar,
   yaExisteEvaluacion,
   yaExisteComportamiento,
   obtenerPrioridadAprobada,
@@ -107,7 +107,8 @@ function EvaluadorWizard({ empresa }: { empresa: { id: string; nombre: string } 
 
   const empleados: EmpleadoOpcion[] = useMemo(
     () =>
-      (empleadosQuery.data ?? []).map((e) => ({
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (empleadosQuery.data ?? []).map((e: any) => ({
         id: e.id,
         nombre: e.nombre,
         // eslint-disable-next-line @typescript-eslint/no-explicit-any

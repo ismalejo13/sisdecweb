@@ -23,12 +23,10 @@ import {
   useEmpleadoYaCalificoFunciones,
   useFuncionesAprobadasYaExisten,
   useFuncionesAprobadas,
-  useCalificacionJefe,
   calcularPrioridad,
   guardarAutoevaluacion,
-  type FuncionCalificada,
 } from "@/features/autoevaluacion/api"
-import { calcularPrioridadCombinada, guardarComportamientos, guardarCalificacionFunciones } from "@/features/evaluador/api"
+import { guardarComportamientos, guardarCalificacionFunciones } from "@/features/evaluador/api"
 import { useCompetenciasAplicables } from "@/features/competencias/api"
 import { usePromocionActivaDeEmpleado } from "@/features/promociones/api"
 import { useEmpleadoCargosAdicionales } from "@/features/empleados/api"

@@ -1,7 +1,7 @@
 import { useMemo, useState, useEffect } from "react"
 import { useSearchParams } from "react-router-dom"
 import { useQuery } from "@tanstack/react-query"
-import { CircleCheck, TriangleAlert, Ban, Undo2 } from "lucide-react"
+import { CircleCheck, TriangleAlert } from "lucide-react"
 import { supabase, setEmpresaToken } from "@/lib/supabase"
 import { PageShell } from "@/components/shared/page-shell"
 import { Card, CardContent } from "@/components/ui/card"
@@ -27,12 +27,10 @@ import { usePromocionActivaDeEmpleado } from "@/features/promociones/api"
 import { useEmpleadoCargosAdicionales } from "@/features/empleados/api"
 import type { TipoEvaluacion } from "@/types/database"
 import type { FuncionCalificada } from "@/features/autoevaluacion/api"
-import {
   useEmpleadosParaEvaluar,
   obtenerPrioridadAuto,
   guardarCalificacionFunciones,
   calcularPrioridadCombinada,
-  rolParaCalificacionFunciones,
   yaExisteCalificacionFunciones,
   obtenerCalificacionFuncionesGuardada,
 } from "@/features/evaluador/api"
@@ -104,11 +102,11 @@ function CalificacionWizard({ empresa }: { empresa: { id: string; nombre: string
     Record<number, { frecuencia: number; consecuencia: number; complejidad: number }>
   >({})
   const [prioridadAuto, setPrioridadAuto] = useState<FuncionCalificada[]>([])
-  const [excluidasManualmente, setExcluidasManualmente] = useState<Set<number>>(new Set())
+  const [excluidasManualmente] = useState<Set<number>>(new Set())
   const [overridesIncluida, setOverridesIncluida] = useState<Record<number, boolean>>({})
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [finalizado, setFinalizado] = useState(false)
+
 
   const empleados: EmpleadoOpcion[] = useMemo(
     () =>
@@ -288,7 +286,6 @@ function CalificacionWizard({ empresa }: { empresa: { id: string; nombre: string
         })),
       })
       setStep(4) // Completado
-      setFinalizado(true)
     } catch (e) {
       setError(e instanceof Error ? e.message : "Error al aprobar las funciones.")
     } finally {
