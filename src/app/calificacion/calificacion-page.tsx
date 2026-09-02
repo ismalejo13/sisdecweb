@@ -27,6 +27,7 @@ import { usePromocionActivaDeEmpleado } from "@/features/promociones/api"
 import { useEmpleadoCargosAdicionales } from "@/features/empleados/api"
 import type { TipoEvaluacion } from "@/types/database"
 import type { FuncionCalificada } from "@/features/autoevaluacion/api"
+import {
   useEmpleadosParaEvaluar,
   obtenerPrioridadAuto,
   guardarCalificacionFunciones,
