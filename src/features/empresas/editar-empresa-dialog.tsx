@@ -35,9 +35,14 @@ const schema = z.object({
   peso_funciones: z.coerce.number().min(0).max(100),
   peso_comportamientos: z.coerce.number().min(0).max(100),
   peso_indicadores: z.coerce.number().min(0).max(100),
-}).refine((data) => data.peso_funciones + data.peso_comportamientos + data.peso_indicadores === 100, {
-  message: "Los pesos deben sumar exactamente 100%",
-  path: ["peso_indicadores"],
+}).superRefine((data, ctx) => {
+  if (data.peso_funciones + data.peso_comportamientos + data.peso_indicadores !== 100) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "Los pesos deben sumar exactamente 100%",
+      path: ["peso_indicadores"],
+    })
+  }
 })
 
 type FormValues = z.infer<typeof schema>

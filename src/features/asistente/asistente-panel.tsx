@@ -123,6 +123,9 @@ export function AsistentePanel({
           responsable: input.responsable,
           cargo_responsable: input.cargo_responsable || null,
           email_contacto: input.email_contacto || null,
+          peso_funciones: 33.33,
+          peso_comportamientos: 33.33,
+          peso_indicadores: 33.34,
         })
         toast.success("Empresa creada")
         await responderHerramienta(`Empresa creada correctamente: "${creada.nombre}" (id=${creada.id}).`)
@@ -144,6 +147,9 @@ export function AsistentePanel({
           responsable: input.responsable ?? original.responsable ?? "",
           cargo_responsable: input.cargo_responsable ?? original.cargo_responsable,
           email_contacto: input.email_contacto ?? null,
+          peso_funciones: original.peso_funciones,
+          peso_comportamientos: original.peso_comportamientos,
+          peso_indicadores: original.peso_indicadores,
         })
         toast.success("Empresa actualizada")
         await responderHerramienta(`Empresa "${original.nombre}" actualizada correctamente.`)

@@ -17,7 +17,7 @@ import {
   DropdownMenuLinkItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { etiquetaTipoEvaluacion, nivelDesempeno, nivelDesempenoMatriz } from "@/lib/scoring"
+import { etiquetaTipoEvaluacion, nivelDesempenoMatriz } from "@/lib/scoring"
 import { PlanMejoraDialog, type PersonaResponsable } from "@/features/planes-mejora/plan-mejora-dialog"
 import type { EmpleadoConRanking } from "./api"
 

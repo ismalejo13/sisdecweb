@@ -14,7 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { calcularPromedioConsolidado, etiquetaTipoEvaluacion, nivelDesempeno, nivelDesempenoMatriz, calcularCalificacionMatriz } from "@/lib/scoring"
+import { calcularPromedioConsolidado, etiquetaTipoEvaluacion, nivelDesempenoMatriz, calcularCalificacionMatriz } from "@/lib/scoring"
 import { useEmpleadosDeEmpresaSimple, useInformeDeEmpleado } from "@/features/informe/api"
 import { useEmpleadosDeEmpresa } from "@/features/empleados/api"
 import { descargarInformePDF } from "@/lib/export"
