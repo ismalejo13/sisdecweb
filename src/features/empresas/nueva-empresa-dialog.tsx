@@ -31,11 +31,11 @@ const schema = z.object({
   responsable: z.string().min(2, "Ingresa quién es el responsable."),
   cargo_responsable: z.string().optional(),
   email_contacto: z.string().email("Correo inválido.").optional().or(z.literal("")),
-  peso_funciones: z.coerce.number().min(0).max(100),
-  peso_comportamientos: z.coerce.number().min(0).max(100),
-  peso_indicadores: z.coerce.number().min(0).max(100),
+  peso_funciones: z.number().min(0, "Mínimo 0%").max(100, "Máximo 100%"),
+  peso_comportamientos: z.number().min(0, "Mínimo 0%").max(100, "Máximo 100%"),
+  peso_indicadores: z.number().min(0, "Mínimo 0%").max(100, "Máximo 100%"),
 }).superRefine((data, ctx) => {
-  if (data.peso_funciones + data.peso_comportamientos + data.peso_indicadores !== 100) {
+  if (Math.round((data.peso_funciones + data.peso_comportamientos + data.peso_indicadores) * 100) / 100 !== 100) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       message: "Los pesos deben sumar exactamente 100%",
@@ -208,7 +208,12 @@ export function NuevaEmpresaDialog({
                       <FormItem>
                         <FormLabel className="text-xs">Funciones</FormLabel>
                         <FormControl>
-                          <Input type="number" step="0.01" {...field} />
+                          <Input
+                            type="number"
+                            step="0.01"
+                            {...field}
+                            onChange={(e) => field.onChange(e.target.value === "" ? 0 : Number(e.target.value))}
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -221,7 +226,12 @@ export function NuevaEmpresaDialog({
                       <FormItem>
                         <FormLabel className="text-xs">Comportamientos</FormLabel>
                         <FormControl>
-                          <Input type="number" step="0.01" {...field} />
+                          <Input
+                            type="number"
+                            step="0.01"
+                            {...field}
+                            onChange={(e) => field.onChange(e.target.value === "" ? 0 : Number(e.target.value))}
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -234,7 +244,12 @@ export function NuevaEmpresaDialog({
                       <FormItem>
                         <FormLabel className="text-xs">Indicadores</FormLabel>
                         <FormControl>
-                          <Input type="number" step="0.01" {...field} />
+                          <Input
+                            type="number"
+                            step="0.01"
+                            {...field}
+                            onChange={(e) => field.onChange(e.target.value === "" ? 0 : Number(e.target.value))}
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
