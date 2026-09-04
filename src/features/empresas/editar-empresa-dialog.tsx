@@ -32,6 +32,12 @@ const schema = z.object({
   responsable: z.string().min(2, "Ingresa quién es el responsable."),
   cargo_responsable: z.string().optional(),
   email_contacto: z.string().email("Correo inválido.").optional().or(z.literal("")),
+  peso_funciones: z.coerce.number().min(0).max(100),
+  peso_comportamientos: z.coerce.number().min(0).max(100),
+  peso_indicadores: z.coerce.number().min(0).max(100),
+}).refine((data) => data.peso_funciones + data.peso_comportamientos + data.peso_indicadores === 100, {
+  message: "Los pesos deben sumar exactamente 100%",
+  path: ["peso_indicadores"],
 })
 
 type FormValues = z.infer<typeof schema>
@@ -56,6 +62,9 @@ export function EditarEmpresaDialog({
       responsable: empresa.responsable ?? "",
       cargo_responsable: empresa.cargo_responsable ?? "",
       email_contacto: "",
+      peso_funciones: empresa.peso_funciones,
+      peso_comportamientos: empresa.peso_comportamientos,
+      peso_indicadores: empresa.peso_indicadores,
     },
   })
 
@@ -72,6 +81,9 @@ export function EditarEmpresaDialog({
         responsable: empresa.responsable ?? "",
         cargo_responsable: empresa.cargo_responsable ?? "",
         email_contacto: "",
+        peso_funciones: empresa.peso_funciones,
+        peso_comportamientos: empresa.peso_comportamientos,
+        peso_indicadores: empresa.peso_indicadores,
       })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -88,6 +100,9 @@ export function EditarEmpresaDialog({
         responsable: values.responsable,
         cargo_responsable: values.cargo_responsable || null,
         email_contacto: values.email_contacto || null,
+        peso_funciones: values.peso_funciones,
+        peso_comportamientos: values.peso_comportamientos,
+        peso_indicadores: values.peso_indicadores,
       })
       toast.success("Empresa actualizada")
       onOpenChange(false)
@@ -200,6 +215,53 @@ export function EditarEmpresaDialog({
                   </FormItem>
                 )}
               />
+              <div className="col-span-2 mt-2">
+                <FormLabel className="font-semibold text-foreground">Matriz de Relación (Pesos %)</FormLabel>
+                <DialogDescription className="mb-3 text-xs">
+                  Asigna el peso porcentual de cada categoría para la calificación final (deben sumar 100).
+                </DialogDescription>
+                <div className="grid grid-cols-3 gap-3">
+                  <FormField
+                    control={form.control}
+                    name="peso_funciones"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs">Funciones</FormLabel>
+                        <FormControl>
+                          <Input type="number" step="0.01" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="peso_comportamientos"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs">Comportamientos</FormLabel>
+                        <FormControl>
+                          <Input type="number" step="0.01" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="peso_indicadores"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs">Indicadores</FormLabel>
+                        <FormControl>
+                          <Input type="number" step="0.01" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

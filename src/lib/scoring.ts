@@ -62,9 +62,14 @@ export function calcularPromedioConsolidado(
   return baldes.reduce((a, b) => a + b, 0) / baldes.length
 }
 
-/** Umbral único aprobado/reprobado (≥ 8). Un solo lugar si cambia. */
 export function nivelDesempeno(promedio: number): NivelDesempeno {
   return promedio >= 8
+    ? { letra: "A", label: "Aprobado" }
+    : { letra: "F", label: "Reprobado" }
+}
+
+export function nivelDesempenoMatriz(promedio: number): NivelDesempeno {
+  return promedio >= 24
     ? { letra: "A", label: "Aprobado" }
     : { letra: "F", label: "Reprobado" }
 }
@@ -76,4 +81,32 @@ export function etiquetaTipoEvaluacion(tipo: TipoEvaluacion | null): string {
   if (tipo.startsWith("colaborador"))
     return "Colaborador " + tipo.replace("colaborador", "")
   return tipo
+}
+
+/**
+ * Matriz de Relación
+ * Toma las calificaciones de Funciones, Comportamientos e Indicadores (sobre 10)
+ * y devuelve la calificación ponderada sobre 30 puntos.
+ */
+export function calcularCalificacionMatriz(
+  promFunciones: number | null,
+  promComportamientos: number | null,
+  promIndicadores: number | null,
+  pesoFunciones: number,
+  pesoComportamientos: number,
+  pesoIndicadores: number
+): number | null {
+  if (promFunciones === null || promComportamientos === null || promIndicadores === null) {
+    return null;
+  }
+  
+  // Cada peso es un porcentaje (ej. 50), así que dividimos por 100
+  // Multiplicamos por 3 porque la calificación es sobre 30 en lugar de 10.
+  // Equivalente matemático: (Nota/10) * (Peso/100 * 30) = Nota * Peso * 3 / 100
+  
+  const puntosFunciones = promFunciones * (pesoFunciones / 100) * 3;
+  const puntosComportamientos = promComportamientos * (pesoComportamientos / 100) * 3;
+  const puntosIndicadores = promIndicadores * (pesoIndicadores / 100) * 3;
+  
+  return puntosFunciones + puntosComportamientos + puntosIndicadores;
 }

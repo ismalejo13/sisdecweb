@@ -92,7 +92,16 @@ export function useKpis() {
 
 export type NuevaEmpresaInput = Pick<
   EmpresaRow,
-  "nombre" | "ruc" | "ciudad" | "sector" | "responsable" | "cargo_responsable" | "email_contacto"
+  | "nombre"
+  | "ruc"
+  | "ciudad"
+  | "sector"
+  | "responsable"
+  | "cargo_responsable"
+  | "email_contacto"
+  | "peso_funciones"
+  | "peso_comportamientos"
+  | "peso_indicadores"
 >
 
 export function useCrearEmpresa() {

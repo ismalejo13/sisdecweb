@@ -14,7 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { calcularPromedioConsolidado, etiquetaTipoEvaluacion, nivelDesempeno } from "@/lib/scoring"
+import { calcularPromedioConsolidado, etiquetaTipoEvaluacion, nivelDesempeno, nivelDesempenoMatriz, calcularCalificacionMatriz } from "@/lib/scoring"
 import { useEmpleadosDeEmpresaSimple, useInformeDeEmpleado } from "@/features/informe/api"
 import { useEmpleadosDeEmpresa } from "@/features/empleados/api"
 import { descargarInformePDF } from "@/lib/export"
@@ -41,7 +41,11 @@ export function InformePage() {
   const empresaQuery = useEmpresaPorToken(empresaToken)
 
   if (empleadoId) {
-    return <InformeContenido empleadoId={empleadoId} />
+    if (empresaQuery.isLoading) return <LoadingScreen />
+    if (empresaQuery.isError || !empresaQuery.data) {
+      return <ErrorScreen titulo="Empresa no encontrada" mensaje="El enlace no corresponde a ninguna empresa registrada." />
+    }
+    return <InformeContenido empleadoId={empleadoId} empresa={empresaQuery.data} />
   }
 
   if (!empresaToken) {
@@ -154,7 +158,7 @@ function InformeGeneralContenido({
     (a, b) => (b.promedioConsolidado ?? -1) - (a.promedioConsolidado ?? -1)
   )
   const conPromedio = ordenados.filter((e) => e.promedioConsolidado !== null)
-  const aprobados = conPromedio.filter((e) => nivelDesempeno(e.promedioConsolidado!).letra === "A").length
+  const aprobados = conPromedio.filter((e) => nivelDesempenoMatriz(e.promedioConsolidado!).letra === "A").length
   const reprobados = conPromedio.length - aprobados
   const promedioGeneral = conPromedio.length
     ? conPromedio.reduce((s, e) => s + e.promedioConsolidado!, 0) / conPromedio.length
@@ -228,14 +232,14 @@ function InformeGeneralContenido({
                 </thead>
                 <tbody>
                   {ordenados.map((e, i) => {
-                    const nivel = e.promedioConsolidado !== null ? nivelDesempeno(e.promedioConsolidado) : null
+                    const nivel = e.promedioConsolidado !== null ? nivelDesempenoMatriz(e.promedioConsolidado) : null
                     return (
                       <tr key={e.id} className="border-t border-border">
                         <td className="p-2.5 text-muted-foreground">{i + 1}</td>
                         <td className="p-2.5 font-medium text-foreground">{e.nombre}</td>
                         <td className="p-2.5 text-muted-foreground">{e.cargoNombre || "—"}</td>
                         <td className="p-2.5 text-center font-semibold text-foreground">
-                          {e.promedioConsolidado !== null ? e.promedioConsolidado.toFixed(1) : "—"}
+                          {e.promedioConsolidado !== null ? `${e.promedioConsolidado.toFixed(1)} / 30` : "—"}
                         </td>
                         <td className="p-2.5 text-center">
                           {nivel ? (
@@ -261,7 +265,8 @@ function InformeGeneralContenido({
   )
 }
 
-function InformeContenido({ empleadoId }: { empleadoId: string }) {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function InformeContenido({ empleadoId, empresa }: { empleadoId: string, empresa: any }) {
   const informeQuery = useInformeDeEmpleado(empleadoId)
 
   if (informeQuery.isLoading) return <LoadingScreen />
@@ -269,12 +274,26 @@ function InformeContenido({ empleadoId }: { empleadoId: string }) {
     return <ErrorScreen titulo="Sin datos" mensaje="No se pudo cargar el informe de este empleado." />
   }
 
-  const { empleado, evaluaciones, comportamientos, calificacionFunciones } = informeQuery.data
-  const promedioConsolidado = calcularPromedioConsolidado(evaluaciones)
-  const nivel = promedioConsolidado !== null ? nivelDesempeno(promedioConsolidado) : null
+  const { empleado, evaluaciones, comportamientos, calificacionFunciones, indicadores } = informeQuery.data
+  const promFunciones = calcularPromedioConsolidado(evaluaciones)
   const promComp = comportamientos.length
     ? comportamientos.reduce((s, c) => s + (Number(c.promedio) || 0), 0) / comportamientos.length
     : null
+  
+  const promInd = indicadores.length
+    ? indicadores.reduce((s: number, c: any) => s + (Number(c.promedio) || 0), 0) / indicadores.length
+    : null
+
+  const calificacionMatriz = calcularCalificacionMatriz(
+    promFunciones,
+    promComp,
+    promInd,
+    empresa.peso_funciones,
+    empresa.peso_comportamientos,
+    empresa.peso_indicadores
+  )
+
+  const nivel = calificacionMatriz !== null ? (calificacionMatriz >= 24 ? { letra: "A", label: "Aprobado" } : { letra: "F", label: "Reprobado" }) : null
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const cargoNombre = (empleado.cargos as any)?.nombre ?? ""
@@ -318,18 +337,15 @@ function InformeContenido({ empleadoId }: { empleadoId: string }) {
               <div className="font-heading text-2xl text-foreground">{empleado.nombre}</div>
               <div className="text-sm text-muted-foreground">{cargoNombre}</div>
               <div className="mt-2 flex flex-wrap gap-1.5">
-                <EstadoBadge ok={evaluaciones.some((e) => e.tipo === "auto")} label="Autoevaluación" />
-                <EstadoBadge ok={evaluaciones.some((e) => e.tipo === "jefe")} label="Jefe" />
-                <EstadoBadge
-                  ok={evaluaciones.some((e) => String(e.tipo).startsWith("colaborador"))}
-                  label="Colaboradores"
-                />
+                <EstadoBadge ok={evaluaciones.length > 0} label="Funciones" />
                 <EstadoBadge ok={comportamientos.length > 0} label="Comportamientos" />
+                <EstadoBadge ok={indicadores.length > 0} label="Indicadores" />
               </div>
             </div>
             <div className="text-right">
               <div className="text-3xl font-bold text-foreground">
-                {promedioConsolidado !== null ? promedioConsolidado.toFixed(1) : "—"}
+                {calificacionMatriz !== null ? calificacionMatriz.toFixed(1) : "—"}
+                <span className="text-sm font-normal text-muted-foreground"> / 30</span>
               </div>
               {nivel && (
                 <Badge className={nivel.letra === "A" ? "bg-success/15 text-success" : "bg-destructive/10 text-destructive"}>
@@ -340,7 +356,28 @@ function InformeContenido({ empleadoId }: { empleadoId: string }) {
           </CardContent>
         </Card>
 
+        <Card className="avoid-break print:hidden">
+          <CardContent className="pt-4 pb-4">
+            <h4 className="text-sm font-semibold mb-2">Matriz de Relación (Configuración de Pesos)</h4>
+            <div className="grid grid-cols-3 gap-4 text-sm">
+              <div>
+                <div className="text-muted-foreground text-xs">Funciones</div>
+                <div className="font-medium">{empresa.peso_funciones}%</div>
+              </div>
+              <div>
+                <div className="text-muted-foreground text-xs">Comportamientos</div>
+                <div className="font-medium">{empresa.peso_comportamientos}%</div>
+              </div>
+              <div>
+                <div className="text-muted-foreground text-xs">Indicadores</div>
+                <div className="font-medium">{empresa.peso_indicadores}%</div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
         <Seccion titulo="1. Evaluación de desempeño por funciones">
+          <div className="mb-3 text-sm font-medium">Promedio Funciones: {promFunciones !== null ? promFunciones.toFixed(1) : "—"} / 10</div>
           {evaluaciones.length ? (
             <div className="space-y-3">
               {evaluaciones.map((ev) => (
@@ -391,13 +428,47 @@ function InformeContenido({ empleadoId }: { empleadoId: string }) {
         <Seccion titulo="3. Comportamientos / competencias">
           {comportamientos.length ? (
             <div className="space-y-4">
-              <div className="text-sm text-foreground">
-                Promedio general de comportamientos: <strong>{promComp?.toFixed(1)}</strong>
+              <div className="text-sm text-foreground font-medium">
+                Promedio Comportamientos: {promComp?.toFixed(1)} / 10
               </div>
               <ComparacionComportamientos comportamientos={comportamientos} />
             </div>
           ) : (
             <VacioTexto>Sin evaluación de comportamientos registrada.</VacioTexto>
+          )}
+        </Seccion>
+        
+        <Seccion titulo="4. Evaluación de indicadores">
+          {indicadores.length ? (
+            <div className="space-y-3">
+              <div className="text-sm text-foreground font-medium mb-3">
+                Promedio Indicadores: {promInd?.toFixed(1)} / 10
+              </div>
+              {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+              {indicadores.map((ind: any) => (
+                <div key={ind.id} className="avoid-break rounded-xl border border-border p-4">
+                  <div className="mb-2 flex items-center justify-between">
+                    <Badge variant="outline">Evaluador: {ind.evaluador_nombre}</Badge>
+                    <span className="text-sm font-semibold text-foreground">
+                      {Number(ind.promedio ?? 0).toFixed(1)}
+                    </span>
+                  </div>
+                  {((ind.indicador_detalle ?? []).length > 0) && (
+                    <ul className="mt-2 space-y-1 text-sm text-foreground">
+                      {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+                      {ind.indicador_detalle.map((d: any) => (
+                        <li key={d.id} className="flex justify-between gap-2 border-t border-border pt-1">
+                          <span className="text-muted-foreground">{d.indicador_nombre}</span>
+                          <span className="font-medium">{d.calificacion}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <VacioTexto>Sin evaluación de indicadores registrada.</VacioTexto>
           )}
         </Seccion>
       </div>

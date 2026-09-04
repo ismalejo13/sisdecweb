@@ -17,7 +17,7 @@ import {
   DropdownMenuLinkItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { etiquetaTipoEvaluacion, nivelDesempeno } from "@/lib/scoring"
+import { etiquetaTipoEvaluacion, nivelDesempeno, nivelDesempenoMatriz } from "@/lib/scoring"
 import { PlanMejoraDialog, type PersonaResponsable } from "@/features/planes-mejora/plan-mejora-dialog"
 import type { EmpleadoConRanking } from "./api"
 
@@ -44,7 +44,7 @@ export function RankingTable({
     let reprobados = 0
     for (const e of empleados) {
       if (e.promedioConsolidado === null) continue
-      if (nivelDesempeno(e.promedioConsolidado).letra === "A") aprobados++
+      if (nivelDesempenoMatriz(e.promedioConsolidado).letra === "A") aprobados++
       else reprobados++
     }
     return { aprobados, reprobados }
@@ -146,7 +146,7 @@ function TarjetaEmpleado({
 }) {
   const [planAbierto, setPlanAbierto] = useState(false)
   const nivel =
-    emp.promedioConsolidado !== null ? nivelDesempeno(emp.promedioConsolidado) : null
+    emp.promedioConsolidado !== null ? nivelDesempenoMatriz(emp.promedioConsolidado) : null
 
   const evalRepresentativa =
     emp.evaluaciones.find((e) => e.tipo === "jefe") ||
@@ -182,7 +182,7 @@ function TarjetaEmpleado({
         <div className="mt-2 flex items-center gap-2">
           {emp.promedioConsolidado !== null ? (
             <span className="font-semibold text-foreground">
-              {emp.promedioConsolidado.toFixed(1)}
+              {emp.promedioConsolidado.toFixed(1)} <span className="text-xs font-normal text-muted-foreground">/ 30</span>
             </span>
           ) : (
             <span className="text-xs text-muted-foreground">Sin promedio</span>
@@ -269,7 +269,7 @@ function FilaEmpleado({
 }) {
   const [planAbierto, setPlanAbierto] = useState(false)
   const nivel =
-    emp.promedioConsolidado !== null ? nivelDesempeno(emp.promedioConsolidado) : null
+    emp.promedioConsolidado !== null ? nivelDesempenoMatriz(emp.promedioConsolidado) : null
 
   // "Evaluación representativa" para el plan: la del jefe si existe,
   // si no, la primera disponible que no sea autoevaluación.
@@ -321,7 +321,7 @@ function FilaEmpleado({
       <TableCell className="text-center">
         {emp.promedioConsolidado !== null ? (
           <span className="font-semibold text-foreground">
-            {emp.promedioConsolidado.toFixed(1)}
+            {emp.promedioConsolidado.toFixed(1)} <span className="text-xs font-normal text-muted-foreground">/ 30</span>
           </span>
         ) : (
           <span className="text-xs text-muted-foreground">—</span>

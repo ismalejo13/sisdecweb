@@ -22,8 +22,13 @@ export function useInformeDeEmpleado(empleadoId: string | null) {
     queryKey: ["informe", empleadoId],
     enabled: !!empleadoId,
     queryFn: async () => {
-      const [{ data: empleado, error: errEmp }, { data: evals, error: errEv }, { data: comps, error: errComp }, { data: calFuncs, error: errCF }] =
-        await Promise.all([
+      const [
+        { data: empleado, error: errEmp },
+        { data: evals, error: errEv },
+        { data: comps, error: errComp },
+        { data: calFuncs, error: errCF },
+        { data: inds, error: errInd },
+      ] = await Promise.all([
           supabase
             .from("empleados")
             .select("*, cargos(nombre)")
@@ -43,13 +48,25 @@ export function useInformeDeEmpleado(empleadoId: string | null) {
             .from("calificacion_funciones")
             .select("*")
             .eq("empleado_id", empleadoId as string),
+          supabase
+            .from("evaluacion_indicadores")
+            .select("*, indicador_detalle(*)")
+            .eq("empleado_id", empleadoId as string)
+            .order("created_at"),
         ])
       if (errEmp) throw errEmp
       if (errEv) throw errEv
       if (errComp) throw errComp
       if (errCF) throw errCF
+      if (errInd) throw errInd
 
-      return { empleado, evaluaciones: evals ?? [], comportamientos: comps ?? [], calificacionFunciones: calFuncs ?? [] }
+      return { 
+        empleado, 
+        evaluaciones: evals ?? [], 
+        comportamientos: comps ?? [], 
+        calificacionFunciones: calFuncs ?? [],
+        indicadores: inds ?? []
+      }
     },
   })
 }

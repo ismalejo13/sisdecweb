@@ -57,6 +57,9 @@ export interface Database {
            * recuperarlas) pero desaparecen del dashboard y de los links
            * públicos — ver supabase-migracion-06. */
           eliminada_en: string | null
+          peso_funciones: number
+          peso_comportamientos: number
+          peso_indicadores: number
         }
         Insert: Partial<Database["public"]["Tables"]["empresas"]["Row"]> & {
           nombre: string

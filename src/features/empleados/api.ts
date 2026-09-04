@@ -17,8 +17,13 @@ export type EmpleadoConRanking = EmpleadoRow & {
  * empleados de una empresa que no es la seleccionada en pantalla) sin
  * tener que montar un hook nuevo cada vez. */
 export async function obtenerEmpleadosDeEmpresa(empresaId: string): Promise<EmpleadoConRanking[]> {
-  const [{ data: empleados, error: errEmp }, { data: evaluaciones, error: errEv }] =
-    await Promise.all([
+  const [
+    { data: empleados, error: errEmp }, 
+    { data: evaluaciones, error: errEv },
+    { data: comportamientos, error: errComp },
+    { data: indicadores, error: errInd },
+    { data: empresa, error: errEmpresa }
+  ] = await Promise.all([
       supabase
         .from("empleados")
         .select("*, cargos(nombre)")
@@ -28,9 +33,25 @@ export async function obtenerEmpleadosDeEmpresa(empresaId: string): Promise<Empl
         .from("evaluaciones")
         .select("id, empleado_id, tipo, promedio, promedio_auto, nombre_evaluador")
         .eq("empresa_id", empresaId),
+      supabase
+        .from("evaluacion_comportamientos")
+        .select("id, empleado_id, promedio")
+        .eq("empresa_id", empresaId),
+      supabase
+        .from("evaluacion_indicadores")
+        .select("id, empleado_id, promedio")
+        .eq("empresa_id", empresaId),
+      supabase
+        .from("empresas")
+        .select("peso_funciones, peso_comportamientos, peso_indicadores")
+        .eq("id", empresaId)
+        .single()
     ])
   if (errEmp) throw errEmp
   if (errEv) throw errEv
+  if (errComp) throw errComp
+  if (errInd) throw errInd
+  if (errEmpresa) throw errEmpresa
 
   return (empleados ?? []).map((emp) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -38,11 +59,28 @@ export async function obtenerEmpleadosDeEmpresa(empresaId: string): Promise<Empl
     const evalsDelEmpleado = (evaluaciones ?? []).filter(
       (e) => e.empleado_id === emp.id
     )
+    const compsDelEmpleado = (comportamientos ?? []).filter((c) => c.empleado_id === emp.id)
+    const indsDelEmpleado = (indicadores ?? []).filter((i) => i.empleado_id === emp.id)
+
+    const promFunciones = calcularPromedioConsolidado(evalsDelEmpleado)
+    const promComp = compsDelEmpleado.length 
+      ? compsDelEmpleado.reduce((s, c) => s + (Number(c.promedio) || 0), 0) / compsDelEmpleado.length 
+      : null
+    const promInd = indsDelEmpleado.length
+      ? indsDelEmpleado.reduce((s, i) => s + (Number(i.promedio) || 0), 0) / indsDelEmpleado.length
+      : null
+
+    const promPonderado = (promFunciones === null || promComp === null || promInd === null) 
+      ? null 
+      : (promFunciones * (empresa.peso_funciones / 100) * 3) + 
+        (promComp * (empresa.peso_comportamientos / 100) * 3) + 
+        (promInd * (empresa.peso_indicadores / 100) * 3)
+
     return {
       ...emp,
       cargoNombre,
       evaluaciones: evalsDelEmpleado,
-      promedioConsolidado: calcularPromedioConsolidado(evalsDelEmpleado),
+      promedioConsolidado: promPonderado, // Usamos la propiedad existente pero con la nueva lógica (sobre 30)
     }
   })
 }
